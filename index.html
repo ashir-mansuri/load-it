@@ -1,0 +1,2485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Load It: load planner</title>
+<meta name="claude:search" content="A 3D load planner that shows how cartons and pallets fit inside a shipping container, an Indian truck or a 53 ft trailer. You enter box sizes, weights and quantities and it packs them automatically, showing space and weight used, balance and a step-by-step loading plan, with a story mode set in an animated container port and an interactive world shipping map. Similar to a container load calculator or cargo stuffing planner.">
+<meta name="description" content="Free 3D load planner. See how boxes and pallets fit into a 20ft or 40ft container, an Indian truck or a 53 ft trailer, with space used, weight, balance and a step-by-step loading plan.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='8' width='26' height='16' rx='2' fill='%232456c7'/%3E%3Cpath d='M9 11v10M14 11v10M19 11v10M24 11v10' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exact, practical, a little playful: a dock supervisor's tool, not a dashboard
+   IDEA: the container door data plate and the load plan sheet a loading team works from
+   PICTURE: the 3D container with cartons stacked inside in their own colours, front wall to doors
+   COLOUR and TYPE: graphite neutrals, one cobalt accent, carton colours only inside the load; IBM Plex Sans, Plex Mono for figures
+   LAYOUT: inputs in a left rail, the load large on the right, figures and the plan beneath */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fafafa,#141415);--card:light-dark(#fff,#19191b);--raised:light-dark(#f4f4f5,#232325);
+  --ink:light-dark(#171717,#ededed);--ink2:light-dark(#525252,#a1a1a6);--mute:light-dark(#737373,#85858b);
+  --line:light-dark(rgb(23 23 23/.08),rgb(237 237 237/.08));--line2:light-dark(rgb(23 23 23/.16),rgb(237 237 237/.16));
+  --acc:light-dark(#2456c7,#7aa2ff);--on-acc:light-dark(#fff,#0b1020);--acc-soft:light-dark(rgb(36 86 199/.1),rgb(122 162 255/.14));
+  --good:light-dark(#16a34a,#4cc38a);--bad:light-dark(#dc2626,#e5484d);--stage:light-dark(#eceef1,#0f0f11);
+  --ease:cubic-bezier(.22,1,.36,1);
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default;opacity:.45}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.muted{color:var(--mute)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+</svg>
+
+<style>
+.top{position:sticky;top:0;z-index:10;height:56px;display:flex;align-items:center;gap:8px;padding:0 24px;background:var(--card);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;white-space:nowrap}
+.brand b{font-weight:600;font-size:17px}
+.brand span{font-size:14px;color:var(--ink2)}
+.brand svg{width:26px;height:20px;color:var(--ink)}
+.btn{height:36px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;border:1px solid var(--line2);background:var(--card);white-space:nowrap;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.btn:hover:not(:disabled){background:var(--raised)}
+.btn:active:not(:disabled){transform:scale(.98)}
+.btn.pri{background:var(--acc);color:var(--on-acc);border-color:transparent}
+.btn.pri:hover:not(:disabled){background:var(--acc);filter:brightness(1.08)}
+.seg{display:inline-flex;padding:2px;gap:2px;border-radius:10px;background:var(--raised)}
+.seg button{height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--ink2);white-space:nowrap;font-size:14px;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.1)}
+select{height:36px;border-radius:8px;border:1px solid var(--line2);background:var(--card);padding:0 10px;max-width:100%}
+.msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:30;max-width:min(560px,calc(100vw - 32px));padding:10px 16px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:14px;box-shadow:0 8px 24px rgb(0 0 0/.18)}
+.msg input{width:100%;margin-top:8px;height:36px;border-radius:6px;border:0;padding:0 8px;color:#171717;background:#fff;font:13px var(--mono)}
+@media (max-width:760px){.top{padding:0 12px}.brand span,.top .lbt{display:none}.top .btn{padding:0 10px}#ex{max-width:120px}}
+@media (max-width:440px){.brand b{display:none}.top .seg button{padding:0 8px;font-size:13px}}
+@media (max-width:380px){.brand{display:none}#ex{margin-right:auto}}
+</style>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 26 20" aria-hidden="true"><rect x="1" y="2" width="24" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 6v8M11 6v8M15 6v8M19 6v8" stroke="currentColor" stroke-width="2"/></svg>
+    <b>Load It</b><span>Container and truck load planner</span>
+  </div>
+  <select id="ex" aria-label="Open an example"><option value="">Examples</option></select>
+  <div class="seg" id="units" role="group" aria-label="Units">
+    <button data-u="m">cm, kg</button><button data-u="i">in, lb</button>
+  </div>
+  <button class="btn" id="share"><svg class="ic"><use href="#i-link"/></svg><span class="lbt">Share</span></button>
+  <button class="btn" id="print"><svg class="ic"><use href="#i-print"/></svg><span class="lbt">Print plan</span></button>
+</header>
+<div class="msg" id="msg" role="status" aria-live="polite" hidden></div>
+
+<style>
+.app{display:grid;grid-template-columns:400px minmax(0,1fr)}
+.side{background:var(--card);border-right:1px solid var(--line);position:sticky;top:56px;height:calc(100vh - 56px);overflow:auto;display:flex;flex-direction:column}
+.sec{padding:20px 24px;border-bottom:1px solid var(--line)}
+.sec h2{font-size:15px;font-weight:600;margin:0 0 12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sec select{width:100%}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.plate{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:12px 0 0;padding:16px 20px;border-radius:12px;border:1px solid var(--line);
+  background:radial-gradient(circle,var(--line2) 0 2px,transparent 2.5px) 6px 6px/8px 8px no-repeat,radial-gradient(circle,var(--line2) 0 2px,transparent 2.5px) calc(100% - 6px) 6px/8px 8px no-repeat,radial-gradient(circle,var(--line2) 0 2px,transparent 2.5px) 6px calc(100% - 6px)/8px 8px no-repeat,radial-gradient(circle,var(--line2) 0 2px,transparent 2.5px) calc(100% - 6px) calc(100% - 6px)/8px 8px no-repeat,var(--raised)}
+.plate dt{font-size:12px;color:var(--mute)}
+.plate dd{margin:0;font:500 14px/1.35 var(--mono);font-variant-numeric:tabular-nums}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.fields label,.dims label{display:grid;gap:2px;font-size:12px;color:var(--mute)}
+input[type=number],.fields input,textarea{color:var(--ink);width:100%;height:34px;border:1px solid var(--line2);border-radius:8px;padding:0 8px;background:var(--card);font:14px var(--mono);font-variant-numeric:tabular-nums}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-size:14px}
+.switch input{appearance:none;width:36px;height:20px;border-radius:10px;background:var(--line2);position:relative;margin:0;flex:none;cursor:pointer;transition:background-color .15s var(--ease)}
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.2);transition:transform .15s var(--ease)}
+.switch input:checked{background:var(--acc)}
+.switch input:checked::after{transform:translateX(16px)}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);cursor:pointer;min-height:28px}
+.chk input{width:16px;height:16px;accent-color:var(--acc);margin:0}
+.item{display:grid;grid-template-columns:12px minmax(0,1fr) 36px;gap:8px 10px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.nm{height:34px;border:1px solid transparent;border-radius:8px;padding:0 8px;background:transparent;font-weight:500;width:100%}
+.nm:hover,.nm:focus{border-color:var(--line2);background:var(--card)}
+.icb{width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:var(--mute);display:grid;place-items:center}
+.icb:hover{background:var(--raised);color:var(--ink)}
+.dims{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.dims input{padding:0 6px}
+.flags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 14px}
+.empty{color:var(--ink2);font-size:14px;margin:0 0 8px}
+details summary{cursor:pointer;font-size:14px;color:var(--ink2);padding:6px 0}
+textarea{height:96px;padding:8px;resize:vertical;font-size:13px;margin:6px 0 8px}
+.bar{position:sticky;bottom:0;margin-top:auto;padding:12px 24px;background:var(--card);border-top:1px solid var(--line);font-size:13px;color:var(--ink2);display:flex;gap:16px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+@media (max-width:960px){.app{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto;border-right:0;border-top:1px solid var(--line);order:2}.main{order:1}}
+@media (max-width:600px){input,select,textarea{font-size:16px!important}.sec{padding:16px}.dims{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (pointer:coarse){.btn,select{height:44px}.seg button{height:40px}}
+</style>
+<div class="app">
+<aside class="side" aria-label="Load details">
+  <div class="stnote" id="stnote" hidden><span>Story mode is using this chapter's boxes and vehicle.</span><button class="btn">Leave the story</button></div>
+  <section class="sec">
+    <h2>Vehicle</h2>
+    <select id="veh" aria-label="Vehicle"></select>
+    <div class="fields" id="custom" hidden></div>
+    <dl class="plate" id="plate"></dl>
+    <p class="note" id="vnote"></p>
+  </section>
+
+  <section class="sec">
+    <label class="switch"><span><b style="font-weight:600">Pallets</b><br><span class="muted" style="font-size:13px">Stack boxes on pallets first, then load the pallets</span></span><input type="checkbox" id="palon"></label>
+    <div id="palset" hidden>
+      <select id="paltype" aria-label="Pallet type" style="margin-top:12px"></select>
+      <div class="fields" id="palfields"></div>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="palstack"><span>Pallets can be stacked on each other</span></label>
+      <p class="note">Boxes bigger than the pallet are loaded loose.</p>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="row" style="margin-bottom:12px"><h2 style="margin:0">Boxes <span class="muted" id="cnt" style="font-weight:400"></span></h2><button class="btn" id="add"><svg class="ic"><use href="#i-plus"/></svg>Add box</button></div>
+    <p class="note" id="exnote" style="margin:0 0 12px"></p>
+    <div id="items"></div>
+    <details id="paste">
+      <summary>Paste from Excel</summary>
+      <p class="note">One box per line: name, length, width, height, weight, quantity. Copy the cells in Excel and paste them here. Sizes use the units at the top.</p>
+      <textarea id="pastebox" aria-label="Rows to paste" placeholder="Carton A&#9;60&#9;40&#9;40&#9;12&#9;50"></textarea>
+      <button class="btn" id="pasteadd">Add these boxes</button>
+    </details>
+  </section>
+
+  <div class="bar" id="totals"></div>
+</aside>
+
+<style>
+.main{padding:24px;display:grid;gap:16px;align-content:start;max-width:1400px;width:100%}
+.stage{position:relative;height:clamp(340px,58vh,600px);border-radius:16px;overflow:hidden;background:var(--stage);color:var(--mute)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#cv:active{cursor:grabbing}
+.tools{position:absolute;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;pointer-events:none}
+.tools>*{pointer-events:auto}
+.tools .seg{background:var(--card);border:1px solid var(--line)}
+.tools .grow{flex:1}
+.lbl{position:absolute;left:0;top:0;font-size:12px;color:var(--ink2);background:var(--card);padding:2px 6px;border-radius:4px;pointer-events:none;white-space:nowrap}
+.hint{position:absolute;left:16px;bottom:12px;margin:0;font-size:12px;color:var(--mute);pointer-events:none}
+.cap{position:absolute;right:12px;bottom:12px;margin:0;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px var(--mono);color:var(--ink);background:var(--card);padding:6px 10px;border-radius:6px;pointer-events:none}
+.over{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--ink2);pointer-events:none}
+.stats{display:grid;grid-template-columns:1.1fr 1fr 1fr 1.5fr;gap:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px}
+.lab{margin:0;font-size:13px;color:var(--ink2)}
+.fig{margin:4px 0 2px;font-weight:500;font-size:28px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sub{margin:0;font-size:13px;color:var(--mute)}
+.sub.badt{color:var(--bad)}
+.meter{position:relative;height:8px;border-radius:4px;background:var(--raised);margin:14px 0 6px}
+.meter .band{position:absolute;top:-3px;bottom:-3px;left:45%;width:10%;background:var(--acc-soft);border-radius:3px}
+.meter .dot{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--ink);border:2px solid var(--card)}
+.meter .dot.bad{background:var(--bad)}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-bottom:6px}
+.alert{margin:0;padding:12px 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);background:color-mix(in srgb,var(--bad) 6%,var(--card));font-size:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+@media (max-width:1200px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.main{padding:12px}.stage{height:clamp(320px,62vh,460px);border-radius:12px}.hint{display:none}.stat{padding:12px 14px}.fig{font-size:22px}}
+</style>
+<main class="main" id="main">
+  <div class="stage" id="stage">
+    <canvas id="cv" tabindex="0" aria-label="3D view of the load. Drag or use the arrow keys to turn it, scroll or press plus and minus to zoom."></canvas>
+    <span class="lbl" id="lf" hidden>Front</span><span class="lbl" id="ld" hidden>Doors</span>
+    <div class="tools">
+      <div class="seg" id="views" role="group" aria-label="View">
+        <button data-v="3d" aria-pressed="true">3D</button><button data-v="top">Top</button><button data-v="side">Side</button><button data-v="door">Doors</button>
+      </div>
+      <div class="seg" id="loads" role="group" aria-label="Load to show" hidden></div>
+      <span class="grow"></span>
+      <button class="btn" id="play"><svg class="ic"><use href="#i-play"/></svg><span>Play loading</span></button>
+    </div>
+    <p class="hint">Drag to turn, scroll to zoom</p>
+    <p class="cap" id="cap" hidden></p>
+    <div class="over" id="empty" hidden><p>Add boxes on the left and they appear here, packed.</p></div>
+    <div class="over" id="nogl" hidden><p>This browser can't draw the 3D view. The figures and the load plan below still work.</p></div>
+  </div>
+
+  <div class="stats">
+    <div class="stat" id="s-space"></div>
+    <div class="stat" id="s-wt"></div>
+    <div class="stat" id="s-box"></div>
+    <div class="stat" id="s-bal"></div>
+  </div>
+  <div class="alert" id="unfit" hidden></div>
+
+<style>
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{height:44px;padding:0 14px;border:0;background:none;color:var(--ink2);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;font-weight:500}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.panel{padding:4px 0 8px}
+.panel>p{max-width:70ch;color:var(--ink2)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:500;color:var(--ink2);font-size:13px;padding:8px 12px;border-bottom:1px solid var(--line2)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td .sw{margin-right:8px;vertical-align:-1px}
+.tag{display:inline-block;margin-left:8px;padding:1px 6px;border-radius:4px;background:var(--acc-soft);color:var(--acc);font-size:12px;font-weight:500}
+.score{display:flex;gap:32px;align-items:flex-end;flex-wrap:wrap;margin:12px 0}
+.score .fig{font-size:32px}
+.score .btn:first-of-type{margin-left:auto}
+.chmsg{padding:10px 14px;border-radius:10px;background:var(--raised);color:var(--ink)!important}
+.crow{display:grid;grid-template-columns:12px minmax(140px,1fr) auto auto;gap:8px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.crow .seg{flex-wrap:wrap}
+.crow .seg button{font:13px var(--mono)}
+.acts{display:flex;gap:8px}
+
+.stnote{margin:16px 24px 0;padding:12px 14px;border-radius:12px;background:var(--acc-soft);font-size:14px;display:grid;gap:8px;justify-items:start}
+.story{display:grid;gap:16px}
+.sthead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sthead h3{margin:0;font-size:22px;font-weight:600}
+.grow{flex:1}
+.setup summary{font-size:14px}
+.setup p{max-width:70ch;color:var(--ink2);margin:6px 0 0}
+:root{--sky1:light-dark(#b7cfe3,#0f1a2b);--sky2:light-dark(#e9eff3,#33405c);--far:light-dark(#a9b6c3,#222c3d);--yard:light-dark(#c3c7cc,#24282e);
+  --shed:light-dark(#dfe2e5,#2e333a);--shed2:light-dark(#5c6670,#8a94a0);--quay:light-dark(#b0b5ba,#30353c);--quay2:light-dark(#e2d36b,#6b6230);--wall:light-dark(#646b73,#15181c);
+  --sea1:light-dark(#3d6d92,#14304a);--sea2:light-dark(#21496b,#0a1a2a);--glint:light-dark(rgb(255 255 255/.35),rgb(255 255 255/.12));--crane:light-dark(#d0532f,#b8452a);--crane2:light-dark(#f3f4f5,#cfd3d8);
+  --mine:light-dark(#9a6a00,#f2b632);--ocean:light-dark(#dfe7ee,#0d141b);--dot:light-dark(#a3b2c0,#2f3d4c);--lane:light-dark(rgb(36 86 199/.28),rgb(122 162 255/.28))}
+.scene{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:1200/440;min-height:240px;background:var(--sea2)}
+.scene.mapon{background:var(--ocean)}
+.scene>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#map{cursor:grab;touch-action:none}
+#map:active{cursor:grabbing}
+.pship{cursor:pointer}
+.stools{position:absolute;top:12px;left:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;pointer-events:none}
+.stools>*{pointer-events:auto}
+.stools .seg{background:var(--card);border:1px solid var(--line)}
+.splace{font-size:13px;font-weight:500;background:var(--card);padding:4px 10px;border-radius:6px;color:var(--ink)}
+.mzoom{position:absolute;right:12px;top:12px;display:flex;gap:6px}
+.mzoom .btn{padding:0 12px}
+.scard{position:absolute;right:12px;bottom:12px;width:min(320px,calc(100% - 24px));background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 40px 12px 14px;font-size:14px;box-shadow:0 8px 24px rgb(0 0 0/.14)}
+.scard p{margin:6px 0 0}.scard .btn{margin-top:8px}
+.scard .x{position:absolute;top:4px;right:4px;font-size:20px;line-height:1}
+.lane{fill:none;stroke:var(--lane);stroke-width:1.2;vector-effect:non-scaling-stroke}
+.road{fill:none;stroke:var(--mute);stroke-width:1.2;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+#mroute path{fill:none;stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linecap:round}
+#mroute .done{stroke:var(--acc)}#mroute .todo{stroke:var(--acc);opacity:.35;stroke-dasharray:2 5}
+.voy{fill:none;stroke:var(--acc);stroke-width:3;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.mport{cursor:pointer}.mport circle{fill:var(--card);stroke:var(--ink2);stroke-width:1.2}
+.mport.st circle{fill:var(--acc);stroke:var(--card);stroke-width:1.5}
+.mport .num{fill:var(--on-acc);font-size:5.5px;font-weight:600;text-anchor:middle}
+.mport .pl{fill:var(--ink);font-size:10px;font-weight:500;paint-order:stroke;stroke:var(--ocean);stroke-width:3px}
+.mport:not(.st) .pl{fill:var(--ink2);font-size:8.5px;font-weight:400}
+.mport:focus-visible{outline:none}.mport:focus-visible circle{stroke:var(--acc);stroke-width:3}
+.mship{cursor:pointer}.mship path{fill:var(--ink);stroke:var(--ocean);stroke-width:.8}
+.mship.fd path{fill:var(--ink2)}
+.mkring{fill:none;stroke:var(--mine);stroke-width:2}.mkboat{fill:var(--mine)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.chip{flex:none;display:grid;gap:2px;width:172px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:13px}
+.chip b{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip[aria-current=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.stars{display:inline-flex;gap:2px;vertical-align:-2px}
+.star{width:14px;height:14px;fill:var(--line2)}.star.on{fill:#e0a020}
+.stars.big .star{width:26px;height:26px}
+.stcard{padding:20px 24px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.stcard h4{margin:2px 0 12px;font-size:22px;font-weight:600}
+.quote{font-size:16px;line-height:1.6;max-width:68ch;margin:0 0 12px}
+.who{display:block;font-size:13px;color:var(--mute);margin-top:4px}
+.goal{margin:0 0 12px;color:var(--ink2)}.goal b{color:var(--ink);font-weight:600;margin-right:6px}
+.res{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.goals{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:6px;font-size:14px;color:var(--ink2)}
+.goals li{display:flex;gap:8px;align-items:center}.goals li.ok{color:var(--ink)}
+.stcard .acts{flex-wrap:wrap}
+.blk{text-decoration:line-through;opacity:.55}
+@media (max-width:600px){.scene{aspect-ratio:auto;height:300px}.stcard{padding:16px}.splace{display:none}}
+@media (max-width:760px){.crow{grid-template-columns:12px minmax(0,1fr)}.crow .seg,.crow .acts{grid-column:2}.score .btn:first-of-type{margin-left:0}}
+@media (max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+  <div class="tabs" role="tablist" aria-label="Results">
+    <button role="tab" id="t-plan" data-tab="plan" aria-selected="true" aria-controls="p-plan">Load plan</button>
+    <button role="tab" id="t-best" data-tab="best" aria-selected="false" aria-controls="p-best">Best vehicle</button>
+    <button role="tab" id="t-chal" data-tab="chal" aria-selected="false" aria-controls="p-chal">Challenge</button>
+  </div>
+  <section class="panel" id="p-plan" role="tabpanel" aria-labelledby="t-plan"></section>
+  <section class="panel" id="p-best" role="tabpanel" aria-labelledby="t-best" hidden>
+    <p>Packs the same boxes into every vehicle and ranks them: fewest loads first, then the smallest vehicle that does the job.</p>
+    <button class="btn pri" id="cmp">Compare all vehicles</button>
+    <div id="cmpout" style="margin-top:16px"></div>
+  </section>
+  <section class="panel" id="p-chal" role="tabpanel" aria-labelledby="t-chal" hidden>
+    <div class="seg" id="cmode" role="group" aria-label="Challenge mode" style="margin:12px 0 16px"><button data-m="story" aria-pressed="true">Story</button><button data-m="free">Free play</button></div>
+    <div class="story" id="story">
+      <div class="sthead"><h3>Last Box Out</h3><span class="muted" id="sttot"></span><span class="grow"></span><button class="btn" id="stleave" hidden>Leave the story</button></div>
+      <details class="setup"><summary>The story so far</summary><p id="setup"></p></details>
+      <div class="scene" id="scene">
+        <svg id="port" viewBox="0 0 1200 440" preserveAspectRatio="xMinYMid slice" role="img" aria-label="Animated container port: cranes load ships at the quay while ships arrive and leave. Select a ship to see where it is going."></svg>
+        <svg id="map" viewBox="0 0 1000 383.33" preserveAspectRatio="xMidYMid meet" role="img" aria-label="World map of shipping lanes with moving ships and ports. Drag to pan, scroll to zoom, select a port or ship for details." hidden></svg>
+        <div class="stools"><div class="seg" id="sview" role="group" aria-label="Scene"><button data-sv="port" aria-pressed="true">Port</button><button data-sv="map">World map</button></div><span class="splace" id="splace"></span></div>
+        <div class="mzoom" id="mzoom" hidden><button class="btn" data-z="in" aria-label="Zoom in">+</button><button class="btn" data-z="out" aria-label="Zoom out">−</button><button class="btn" data-z="fit">World</button></div>
+        <div class="scard" id="scard" role="status" hidden></div>
+      </div>
+      <div class="chips" id="stchips"></div>
+      <div class="stcard" id="stcard"></div>
+    </div>
+    <div id="chalbox"></div>
+  </section>
+
+<style>
+.foot{margin-left:400px;border-top:1px solid var(--line);padding:16px 24px 32px;font-size:13px;color:var(--mute)}
+@media (max-width:960px){.foot{margin-left:0;padding:16px}}
+.foot p{margin:0 0 6px;max-width:80ch}
+.foot a{color:var(--ink2)}
+#printhead,#printfig{display:none}
+@media print{
+  @page{margin:14mm}
+  body{background:#fff;color:#000}
+  .top,.side,.stage,.tabs,#p-best,#p-chal,.alert .btn,.foot{display:none!important}
+  .app{display:block}.main{padding:0;max-width:none}
+  #printhead,#printfig{display:block}#printfig{margin:0}#printfig img{width:100%;border:1px solid #ccc;border-radius:8px}
+  #p-plan{display:block!important}
+  .stat{border-color:#ccc;break-inside:avoid}tr{break-inside:avoid}
+}
+</style>
+  <h1 id="printhead" style="font-size:20px;margin:0"></h1>
+  <figure id="printfig"><img id="printimg" alt="3D view of the load"></figure>
+
+</main>
+</div>
+<footer class="foot">
+  <p>Sizes and payloads are typical figures. Check your container's door plate, or ask your transporter, before you book. The balance check follows the CTU Code guide: keep the centre of the cargo's weight within 5% of the middle of the length. Packing uses smart rules, so it gets close to the best fit but can't promise the perfect one.</p>
+  <p>Built by <a href="https://www.linkedin.com/in/ashir-mansuri-125522168/">Ashir Mansuri</a>. Free and open source under the MIT licence. <a href="https://github.com/ashir-mansuri/load-it">Source code</a></p>
+</footer>
+
+<script>
+{
+'use strict';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const FT = 30.48, IN = 2.54, LB = 0.45359237, EPS = 0.01, CS = 40, KEY = 'loadit:v1';
+
+// Inside sizes in cm, payload in kg. Containers: ONE line specs (payload of the 40ft HC from DHL/Mainfreight).
+// Indian trucks: freight-portal listings, approximate. Van: Sprinter-class L3H2 figures. EU trailer: DSV curtainsider,
+// with payload set to what a 40 t road limit leaves. 53 ft van: C.H. Robinson high-cube figures.
+const VEH = [
+  { id: 'c20', g: 'Shipping containers', name: '20ft container', l: 589.8, w: 235, h: 239, kg: 28330, dw: 234, dh: 228 },
+  { id: 'c40', g: 'Shipping containers', name: '40ft container', l: 1203.2, w: 235, h: 239, kg: 26840, dw: 234, dh: 228 },
+  { id: 'c40hc', g: 'Shipping containers', name: '40ft High Cube', l: 1203.2, w: 235, h: 269.5, kg: 26500, dw: 234, dh: 258.5 },
+  { id: 'ace', g: 'Trucks in India', name: 'Tata Ace', l: 7 * FT, w: 4.8 * FT, h: 4.8 * FT, kg: 850 },
+  { id: 't14', g: 'Trucks in India', name: '14 ft truck', l: 14 * FT, w: 6 * FT, h: 6 * FT, kg: 4000 },
+  { id: 't17', g: 'Trucks in India', name: '17 ft truck', l: 17 * FT, w: 7 * FT, h: 7 * FT, kg: 5000 },
+  { id: 't19', g: 'Trucks in India', name: '19 ft truck', l: 19 * FT, w: 7 * FT, h: 7 * FT, kg: 7000 },
+  { id: 't22', g: 'Trucks in India', name: '22 ft truck', l: 22 * FT, w: 7.5 * FT, h: 7 * FT, kg: 10000 },
+  { id: 'sxl', g: 'Trucks in India', name: '32 ft SXL container truck', l: 32 * FT, w: 8 * FT, h: 8 * FT, kg: 7000 },
+  { id: 'mxl', g: 'Trucks in India', name: '32 ft MXL container truck', l: 32 * FT, w: 8 * FT, h: 8 * FT, kg: 14000 },
+  { id: 'van', g: 'Vans and trailers in Europe', name: 'Panel van, 3.5 t', l: 430.7, w: 178.7, h: 197.4, kg: 1200, dw: 155.5, dh: 182.6 },
+  { id: 'eu136', g: 'Vans and trailers in Europe', name: '13.6 m trailer', l: 1362, w: 248, h: 270, kg: 24000, dw: 245, dh: 267 },
+  { id: 'v53', g: 'Trailers in Canada and the US', name: '53 ft dry van', l: 628 * IN, w: 98.5 * IN, h: 110 * IN, kg: 44000 * LB, dw: 98.3 * IN, dh: 110 * IN },
+];
+
+const NOTE = {
+  'Shipping containers': "Typical figures. Your container's door plate shows its exact payload.",
+  'Trucks in India': 'Typical closed-body sizes. Bodies vary by builder, so confirm with your transporter.',
+  'Vans and trailers in Europe': 'Typical figures for a long, high-roof van and a standard curtainsider trailer. Check the vehicle you book.',
+  'Trailers in Canada and the US': 'Typical high-cube dry van. Check the trailer you book.',
+  Other: "Enter the inside size and the payload you're allowed to carry.",
+};
+
+const PAL = {
+  eur: { name: 'EUR pallet, 120 × 80 cm', l: 120, w: 80, h: 14.4, kg: 25 },
+  iso: { name: 'Industrial pallet, 120 × 100 cm', l: 120, w: 100, h: 14.4, kg: 30 },
+  na: { name: 'North American pallet, 48 × 40 in', l: 48 * IN, w: 40 * IN, h: 5.5 * IN, kg: 20 },
+  asia: { name: 'Asia pallet, 110 × 110 cm', l: 110, w: 110, h: 14, kg: 25 },
+};
+
+const COL = ['#e0a458', '#5b8fd9', '#d9665b', '#55b096', '#9b7fd4', '#d8c04a', '#c97ba8', '#7f9c52', '#4aaec4', '#b8875c', '#e48a3c', '#6f7fd8'];
+const WOOD = '#7a6652';
+
+const EX = [
+  { name: 'Furniture export, Mundra to Halifax', plan: { veh: 'c40hc', items: [
+    { name: 'Sofa carton', l: 210, w: 95, h: 85, kg: 48, qty: 12, up: true },
+    { name: 'Armchair carton', l: 90, w: 85, h: 95, kg: 32, qty: 20, up: true },
+    { name: 'Dining table, flat pack', l: 180, w: 95, h: 18, kg: 40, qty: 30 },
+    { name: 'Coffee table carton', l: 120, w: 60, h: 45, kg: 18, qty: 24 },
+    { name: 'Chairs, 2 per carton', l: 60, w: 55, h: 95, kg: 14, qty: 24, up: true },
+    { name: 'Glass table tops', l: 130, w: 80, h: 12, kg: 30, qty: 20, top: true },
+  ] } },
+  { name: 'Parcels in a Tata Ace', plan: { veh: 'ace', items: [
+    { name: 'Small parcel', l: 30, w: 25, h: 20, kg: 2, qty: 40 },
+    { name: 'Medium parcel', l: 45, w: 35, h: 30, kg: 5, qty: 24 },
+    { name: 'Large parcel', l: 60, w: 45, h: 40, kg: 9, qty: 12 },
+    { name: 'Glassware', l: 40, w: 30, h: 30, kg: 6, qty: 6, up: true, top: true },
+  ] } },
+  { name: 'Brass fittings on pallets, 20ft', plan: { veh: 'c20', pal: { on: true, type: 'eur', h: 160, kg: 1000, stack: false }, items: [
+    { name: 'Brass fittings carton', l: 40, w: 30, h: 25, kg: 22, qty: 200 },
+    { name: 'Valve carton', l: 50, w: 40, h: 30, kg: 28, qty: 80, up: true },
+  ] } },
+  { name: 'Appliances in a 53 ft trailer, Toronto to Halifax', plan: { veh: 'v53', items: [
+    { name: 'Refrigerator', l: 85, w: 80, h: 185, kg: 90, qty: 24, up: true },
+    { name: 'Washing machine', l: 70, w: 65, h: 90, kg: 70, qty: 30, up: true },
+    { name: 'Dishwasher', l: 65, w: 65, h: 90, kg: 45, qty: 20, up: true },
+    { name: 'Microwave', l: 55, w: 45, h: 35, kg: 15, qty: 60, up: true },
+  ] } },
+];
+
+// ---------- plan state: parsed once at every boundary (storage, link, example) ----------
+
+const num = (v, d, lo, hi) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? clamp(n, lo, hi) : d;
+};
+
+function parsePlan(o) {
+  if (!o || !Array.isArray(o.items)) return null;
+
+  const pal = o.pal || {};
+  const cu = o.custom || {};
+
+  return {
+    unit: o.unit === 'i' ? 'i' : 'm',
+    veh: o.veh === 'custom' || VEH.some(v => v.id === o.veh) ? o.veh : 'c40hc',
+    ex: o.ex ? String(o.ex).slice(0, 80) : '',
+    custom: { l: num(cu.l, 600, 30, 3000), w: num(cu.w, 240, 30, 400), h: num(cu.h, 240, 30, 500), kg: num(cu.kg, 10000, 1, 100000) },
+    pal: { on: pal.on === true, type: Object.hasOwn(PAL, pal.type) ? pal.type : 'eur', h: num(pal.h, 160, 30, 300), kg: num(pal.kg, 1000, 10, 3000), stack: pal.stack === true },
+    items: o.items.slice(0, 30).map(it => ({
+      name: String(it?.name ?? 'Box').slice(0, 40),
+      l: num(it?.l, 40, 1, 2000), w: num(it?.w, 30, 1, 2000), h: num(it?.h, 30, 1, 2000),
+      kg: num(it?.kg, 5, 0, 50000), qty: Math.round(num(it?.qty, 1, 0, 2000)),
+      up: it?.up === true, top: it?.top === true, floor: it?.floor === true,
+    })),
+  };
+}
+
+function enc(o) {
+  let s = '';
+  for (const b of new TextEncoder().encode(JSON.stringify(o))) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function dec(s) {
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+}
+
+function loadPlan() {
+  const h = location.hash.startsWith('#plan=') ? location.hash.slice(6) : '';
+  if (h) {
+    try {
+      const p = parsePlan(dec(h));
+      if (p) return p;
+    } catch { /* a broken link falls through to the saved plan */ }
+  }
+  try {
+    const p = parsePlan(JSON.parse(localStorage.getItem(KEY) || 'null'));
+    if (p) return p;
+  } catch { /* storage can be blocked; start from an example */ }
+  return parsePlan({ ...EX[0].plan, ex: EX[0].name });
+}
+
+let S = loadPlan();
+
+const save = () => {
+  if (playing !== null) return;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode: nothing to keep */ }
+};
+
+// ---------- units ----------
+
+const LU = () => S.unit === 'm' ? { k: 1, u: 'cm' } : { k: 1 / IN, u: 'in' };
+const WU = () => S.unit === 'm' ? { k: 1, u: 'kg' } : { k: 1 / LB, u: 'lb' };
+const n0 = v => Math.round(v).toLocaleString('en');
+const n1 = v => v.toLocaleString('en', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const in1 = v => +v.toFixed(1);
+
+function len(cm) {
+  if (S.unit === 'm') return (cm / 100).toFixed(2) + ' m';
+  const i = Math.round(cm / IN), f = Math.floor(i / 12);
+  return `${f} ft ${i - f * 12} in`;
+}
+
+const dist = cm => S.unit === 'm' ? (cm / 100).toFixed(1) + ' m' : (cm / FT).toFixed(1) + ' ft';
+const wt = kg => S.unit === 'm' ? n0(kg) + ' kg' : n0(kg / LB) + ' lb';
+const vol = cm3 => S.unit === 'm' ? n1(cm3 / 1e6) + ' m³' : n0(cm3 / 28316.8466) + ' ft³';
+
+// ---------- vehicles ----------
+
+function veh() {
+  if (S.veh === 'custom') return { id: 'custom', g: 'Other', name: 'Your own size', ...S.custom };
+  return VEH.find(v => v.id === S.veh);
+}
+
+const spaceOf = v => ({ l: v.l, w: v.w, h: v.h, kg: v.kg, dw: v.dw, dh: v.dh });
+
+// ---------- packing ----------
+// Extreme-point first fit: boxes go to the free corner nearest the front wall, lowest first,
+// so the load builds in walls from the front to the doors. That order is also the loading order.
+
+function orients(u, sp) {
+  const { l, w, h } = u;
+  const all = u.up ? [[l, h, w], [w, h, l]] : [[l, h, w], [w, h, l], [l, w, h], [w, l, h], [h, w, l], [h, l, w]];
+  const maxH = Math.min(sp.h, sp.dh ?? Infinity), maxW = Math.min(sp.w, sp.dw ?? Infinity);
+  const seen = new Set(), out = [];
+
+  for (const o of all) {
+    const k = o.join();
+    if (seen.has(k) || o[0] > sp.l + EPS || o[1] > maxH + EPS || o[2] > maxW + EPS) continue;
+    seen.add(k);
+    out.push(o);
+  }
+  return out;
+}
+
+function bin(sp) {
+  const placed = [], grid = new Map();
+  let pts = [{ x: 0, y: 0, z: 0, f: null }], kg = 0, vol = 0, dirty = false, stamp = 0;
+
+  const cell = v => Math.floor(v / CS);
+  const key = (i, j, k) => i + j * 4096 + k * 16777216;
+
+  // Calls fn for each placed box in the grid cells the region touches; stops when fn returns true.
+  function each(x, y, z, dx, dy, dz, fn) {
+    stamp++;
+    for (let i = cell(x); i <= cell(x + dx - EPS); i++)
+      for (let j = cell(y); j <= cell(y + dy - EPS); j++)
+        for (let k = cell(z); k <= cell(z + dz - EPS); k++) {
+          const list = grid.get(key(i, j, k));
+          if (!list) continue;
+          for (const b of list) {
+            if (b.s === stamp) continue;
+            b.s = stamp;
+            if (fn(b)) return true;
+          }
+        }
+    return false;
+  }
+
+  const hit = (x, y, z, dx, dy, dz) => each(x, y, z, dx, dy, dz, b =>
+    x < b.x + b.dx - EPS && b.x < x + dx - EPS && y < b.y + b.dy - EPS && b.y < y + dy - EPS && z < b.z + b.dz - EPS && b.z < z + dz - EPS);
+
+  // shortcut: a box needs 80% of its base on boxes below; no per-box crush limits, add stack weight if users ask
+  function supported(x, y, z, dx, dz) {
+    let area = 0, bad = false;
+    each(x, y - 1, z, dx, 1, dz, b => {
+      if (Math.abs(b.y + b.dy - y) > EPS) return false;
+      const ox = Math.min(x + dx, b.x + b.dx) - Math.max(x, b.x), oz = Math.min(z + dz, b.z + b.dz) - Math.max(z, b.z);
+      if (ox <= EPS || oz <= EPS) return false;
+      if (b.u.top) bad = true;
+      area += ox * oz;
+      return bad;
+    });
+    return !bad && area >= 0.8 * dx * dz - EPS;
+  }
+
+  // Slides point p toward 0 along axis a (0 = x, 1 = y, 2 = z) and returns where it stops.
+  function slide(x, y, z, a) {
+    const p = [x, y, z], lo = ['x', 'y', 'z'], d = ['dx', 'dy', 'dz'];
+    let stop = 0;
+    for (const b of placed) {
+      const far = b[lo[a]] + b[d[a]];
+      if (far > p[a] + EPS || far <= stop) continue;
+      let inside = true;
+      for (let k = 0; k < 3; k++) {
+        if (k !== a && (p[k] < b[lo[k]] - EPS || p[k] >= b[lo[k]] + b[d[k]] - EPS)) inside = false;
+      }
+      if (inside) stop = far;
+    }
+    return stop;
+  }
+
+  function add(b) {
+    placed.push(b);
+    kg += b.u.kg;
+    vol += b.dx * b.dy * b.dz;
+
+    for (let i = cell(b.x); i <= cell(b.x + b.dx - EPS); i++)
+      for (let j = cell(b.y); j <= cell(b.y + b.dy - EPS); j++)
+        for (let k = cell(b.z); k <= cell(b.z + b.dz - EPS); k++) {
+          const list = grid.get(key(i, j, k));
+          if (list) list.push(b);
+          else grid.set(key(i, j, k), [b]);
+        }
+
+    pts = pts.filter(p => !(p.x >= b.x - EPS && p.x < b.x + b.dx - EPS && p.y >= b.y - EPS && p.y < b.y + b.dy - EPS && p.z >= b.z - EPS && p.z < b.z + b.dz - EPS));
+
+    // Each new corner is also slid down, back and sideways until it meets a box or wall,
+    // which finds the gaps a plain corner list misses.
+    const X = b.x + b.dx, Y = b.y + b.dy, Z = b.z + b.dz;
+    const cands = [
+      [X, b.y, b.z], [X, slide(X, b.y, b.z, 1), b.z], [X, b.y, slide(X, b.y, b.z, 2)],
+      [b.x, Y, b.z], [slide(b.x, Y, b.z, 0), Y, b.z], [b.x, Y, slide(b.x, Y, b.z, 2)],
+      [b.x, b.y, Z], [b.x, slide(b.x, b.y, Z, 1), Z], [slide(b.x, b.y, Z, 0), b.y, Z],
+    ];
+
+    for (const [x, y, z] of cands) {
+      if (x >= sp.l - EPS || y >= sp.h - EPS || z >= sp.w - EPS) continue;
+      if (hit(x, y, z, 0.1, 0.1, 0.1)) continue;
+      if (pts.some(p => Math.abs(p.x - x) < EPS && Math.abs(p.y - y) < EPS && Math.abs(p.z - z) < EPS)) continue;
+      pts.push({ x, y, z, f: null });
+    }
+    dirty = true;
+  }
+
+  // ck: cache key, so a corner that failed for one kind of box is skipped for the next box of that kind.
+  // hmax lets a plan keep headroom free, e.g. for fragile boxes that must ride on top.
+  function put(u, ors, ck, hmax = sp.h) {
+    if (kg + u.kg > sp.kg + EPS) return null;
+    if (dirty) {
+      pts.sort((a, b) => a.x - b.x || a.y - b.y || a.z - b.z);
+      dirty = false;
+    }
+
+    for (const p of pts) {
+      if (p.f === ck || (u.floor && p.y > EPS)) continue;
+      for (const [dx, dy, dz] of ors) {
+        if (p.x + dx > sp.l + EPS || p.y + dy > hmax + EPS || p.z + dz > sp.w + EPS) continue;
+        if (hit(p.x, p.y, p.z, dx, dy, dz)) continue;
+        if (p.y > EPS && !supported(p.x, p.y, p.z, dx, dz)) continue;
+        const b = { x: p.x, y: p.y, z: p.z, dx, dy, dz, u };
+        add(b);
+        return b;
+      }
+      p.f = ck;
+    }
+    return null;
+  }
+
+  return { placed, put, get kg() { return kg; }, get vol() { return vol; } };
+}
+
+const vol3 = u => u.l * u.w * u.h;
+const pre = (a, b) => (b.floor - a.floor) || (a.top - b.top);
+const thinFirst = o => o.sort((a, b) => a[0] - b[0] || b[1] * b[2] - a[1] * a[2]);
+const wideFirst = o => o.sort((a, b) => b[2] - a[2] || a[0] - b[0]);
+// Turns the box so whole stacks fill the height and rows fill the width with least left over.
+const fitFirst = (o, sp) => o.sort((a, b) => (sp.h % a[1]) / sp.h + (sp.w % a[2]) / sp.w - (sp.h % b[1]) / sp.h - (sp.w % b[2]) / sp.w || a[0] - b[0]);
+
+// Six quick orderings (the last keeps headroom for fragile boxes); the best result wins.
+const STRAT = [
+  { cmp: (a, b) => pre(a, b) || vol3(b) - vol3(a) || a.t - b.t, ors: thinFirst },
+  { cmp: (a, b) => pre(a, b) || vol3(b) - vol3(a) || a.t - b.t, ors: wideFirst },
+  { cmp: (a, b) => pre(a, b) || Math.max(b.l, b.w, b.h) - Math.max(a.l, a.w, a.h) || vol3(b) - vol3(a) || a.t - b.t, ors: thinFirst },
+  { cmp: (a, b) => pre(a, b) || b.kg - a.kg || vol3(b) - vol3(a) || a.t - b.t, ors: wideFirst },
+  { cmp: (a, b) => pre(a, b) || vol3(b) - vol3(a) || a.t - b.t, ors: fitFirst },
+  { cmp: (a, b) => pre(a, b) || vol3(b) - vol3(a) || a.t - b.t, ors: thinFirst, headroom: true },
+];
+
+function run(us, sp, s) {
+  const loads = [];
+  let rest = [...us].sort(s.cmp), room = 0;
+
+  if (s.headroom) {
+    for (const u of us) if (u.top) room = Math.max(room, u.up ? u.h : Math.min(u.l, u.w, u.h));
+    if (!room) return { loads: [], left: us };
+  }
+
+  while (rest.length && loads.length < 50) {
+    const b = bin(sp), miss = [], fail = new Set();
+    for (const u of rest) {
+      if (fail.has(u.t) || !b.put(u, s.ors(orients(u, sp), sp), u.t, u.top ? sp.h : sp.h - room)) {
+        miss.push(u);
+        fail.add(u.t);
+      }
+    }
+    if (!b.placed.length) break;
+    loads.push(b);
+    rest = miss;
+  }
+  return { loads, left: rest };
+}
+
+// Fewer boxes left out, then fewer loads, then the fullest first load.
+const score = r => r.loads.length ? -r.left.length * 1e12 - r.loads.length * 1e9 + r.loads[0].vol : -Infinity;
+
+function packAll(us, sp, quick) {
+  let best = null;
+  // shortcut: big jobs (600+ units) try one ordering only, to stay fast on phones
+  for (const s of quick ? STRAT.slice(0, 1) : STRAT) {
+    const r = run(us, sp, s);
+    if (!best || score(r) > score(best)) best = r;
+  }
+  return best;
+}
+
+// Units to load: boxes, or pallets built from them (plus any box too big for a pallet).
+const MAX_BOXES = 3000;
+
+function prep() {
+  const boxes = [];
+  S.items.forEach((it, t) => {
+    for (let i = 0; i < it.qty && boxes.length < MAX_BOXES; i++) boxes.push({ t, l: it.l, w: it.w, h: it.h, kg: it.kg, up: it.up, top: it.top, floor: it.floor });
+  });
+  if (!S.pal.on || !boxes.length) return boxes;
+
+  const P = PAL[S.pal.type];
+  const sp = { l: P.l, w: P.w, h: Math.max(10, S.pal.h - P.h), kg: Math.max(1, S.pal.kg - P.kg) };
+  const r = packAll(boxes, sp, boxes.length > 600);
+
+  const pallets = r.loads.map((b, i) => {
+    let top = 0, fragile = false, floor = false;
+    for (const p of b.placed) {
+      top = Math.max(top, p.y + p.dy);
+      fragile ||= p.u.top;
+      floor ||= p.u.floor;
+    }
+    return { t: 1000 + i, pal: b, base: P.h, l: P.l, w: P.w, h: P.h + top, kg: b.kg + P.kg, up: true, top: fragile || !S.pal.stack, floor };
+  });
+  return [...pallets, ...r.left];
+}
+
+// A part-full load is slid toward the middle of the floor so its weight sits centred (CTU Code guide).
+function centre(b, sp) {
+  let kg = 0, mx = 0, mz = 0, maxX = 0, maxZ = 0;
+  for (const p of b.placed) {
+    kg += p.u.kg;
+    mx += p.u.kg * (p.x + p.dx / 2);
+    mz += p.u.kg * (p.z + p.dz / 2);
+    maxX = Math.max(maxX, p.x + p.dx);
+    maxZ = Math.max(maxZ, p.z + p.dz);
+  }
+  if (!kg) return;
+  const sx = clamp(sp.l / 2 - mx / kg, 0, sp.l - maxX), sz = clamp(sp.w / 2 - mz / kg, 0, sp.w - maxZ);
+  for (const p of b.placed) {
+    p.x += sx;
+    p.z += sz;
+  }
+  b.gap = sx;
+}
+
+const boxCount = u => u.pal ? u.pal.placed.length : 1;
+const colorOf = u => u.pal ? WOOD : COL[u.t % COL.length];
+
+function palSummary(b) {
+  const c = new Map();
+  for (const p of b.placed) c.set(p.u.t, (c.get(p.u.t) || 0) + 1);
+  return [...c].map(([t, n]) => `${n} × ${S.items[t]?.name ?? 'Box'}`).join(', ');
+}
+
+const nameOf = u => u.pal ? 'Pallet: ' + palSummary(u.pal) : S.items[u.t]?.name ?? 'Box';
+
+function why(u, sp) {
+  if (u.kg > sp.kg) return 'heavier than the payload';
+  if (!orients(u, sp).length) return sp.dh ? 'too big for the vehicle or its doors' : 'too big for the vehicle';
+  return 'no supported space for it';
+}
+
+function loadStats(b, sp) {
+  let mx = 0, mz = 0, n = 0;
+  for (const p of b.placed) {
+    mx += p.u.kg * (p.x + p.dx / 2);
+    mz += p.u.kg * (p.z + p.dz / 2);
+    n += boxCount(p.u);
+  }
+  const kg = b.kg;
+  return { vol: b.vol, kg, n, cx: kg ? (mx / kg / sp.l - 0.5) * 100 : 0, cz: kg ? (mz / kg / sp.w - 0.5) * 100 : 0 };
+}
+
+function steps(b) {
+  const out = [];
+  for (const p of b.placed) {
+    const sig = p.u.pal ? 'p' + palSummary(p.u.pal) : 't' + p.u.t;
+    const last = out[out.length - 1];
+    if (last && last.sig === sig) {
+      last.n++;
+      last.x0 = Math.min(last.x0, p.x);
+      last.x1 = Math.max(last.x1, p.x + p.dx);
+      last.fl += +(p.y < EPS);
+      last.up += +(p.y >= EPS);
+    } else {
+      out.push({ sig, u: p.u, n: 1, x0: p.x, x1: p.x + p.dx, fl: +(p.y < EPS), up: +(p.y >= EPS) });
+    }
+  }
+  return out;
+}
+
+// ---------- app state ----------
+
+let res = null, li = 0, tab = 'plan', view = 'auto', ch = null, showK = Infinity;
+
+const curBin = () => view === 'chal' ? ch?.b : res?.loads[li];
+const curSpace = () => view === 'chal' && ch ? ch.sp : res?.sp ?? spaceOf(veh());
+const capOf = sp => sp.l * sp.w * sp.h;
+
+// ---------- 3D view (plain WebGL, no library) ----------
+
+const stage = $('#stage'), cv = $('#cv');
+const gl = cv.getContext('webgl', { antialias: true, preserveDrawingBuffer: true });
+const cam = { th: -0.75, ph: 0.55, z: 1 };
+const VIEWS = { '3d': [-0.75, 0.55], top: [-Math.PI / 2, 1.55], side: [-Math.PI / 2, 0.06], door: [0, 0.14] };
+let A = null, U = null, bufs = null, geo = { ts: [0], ls: [0] }, cont = { t: 0, l: 0 }, theme = null;
+
+if (gl) {
+  const VS = `attribute vec3 p,n,c;uniform mat4 m;uniform float lit;varying vec3 v;
+void main(){gl_Position=m*vec4(p,1.);float d=max(dot(n,vec3(.42,.78,.46)),0.)+.3*max(dot(n,vec3(-.6,.3,-.74)),0.);v=lit>.5?c*(.55+.45*d):c;}`;
+  const FS = 'precision mediump float;varying vec3 v;void main(){gl_FragColor=vec4(v,1.);}';
+  const sh = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    return s;
+  };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  A = { p: gl.getAttribLocation(prog, 'p'), n: gl.getAttribLocation(prog, 'n'), c: gl.getAttribLocation(prog, 'c') };
+  U = { m: gl.getUniformLocation(prog, 'm'), lit: gl.getUniformLocation(prog, 'lit') };
+  bufs = { bt: gl.createBuffer(), bl: gl.createBuffer(), ct: gl.createBuffer(), cl: gl.createBuffer() };
+  for (const a of Object.values(A)) gl.enableVertexAttribArray(a);
+} else {
+  $('#nogl').hidden = false;
+}
+
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const parseRGB = s => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(v => v / 255);
+
+function readTheme() {
+  const cs = getComputedStyle(stage);
+  const bg = parseRGB(cs.backgroundColor);
+  const dark = bg[0] * 0.3 + bg[1] * 0.59 + bg[2] * 0.11 < 0.5;
+  theme = { bg, floor: dark ? bg.map(v => v + 0.07) : bg.map(v => v * 0.9), edge: parseRGB(cs.color) };
+}
+
+const FACES = [[0, 3, 2, 1, 0, 0, -1], [4, 5, 6, 7, 0, 0, 1], [0, 4, 7, 3, -1, 0, 0], [1, 2, 6, 5, 1, 0, 0], [0, 1, 5, 4, 0, -1, 0], [3, 7, 6, 2, 0, 1, 0]];
+const EDGES = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+
+function boxGeo(T, Lb, x, y, z, dx, dy, dz, c, edge) {
+  const g = Math.min(0.5, dx / 8, dy / 8, dz / 8);
+  const x0 = x + g, x1 = x + dx - g, y0 = y + g, y1 = y + dy - g, z0 = z + g, z1 = z + dz - g;
+  const P = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+  const e = edge || c.map(v => v * 0.5);
+
+  for (const [a, b, cc, d, nx, ny, nz] of FACES)
+    for (const i of [a, b, cc, a, cc, d]) T.push(...P[i], nx, ny, nz, ...c);
+  for (const [a, b] of EDGES) Lb.push(...P[a], 0, 0, 0, ...e, ...P[b], 0, 0, 0, ...e);
+}
+
+function upload(buf, arr) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+}
+
+function buildCont(sp) {
+  if (!gl) return;
+  const T = [], Lb = [], f = theme.floor, n = [0, 1, 0];
+  for (const [x, z] of [[0, 0], [sp.l, 0], [sp.l, sp.w], [0, 0], [sp.l, sp.w], [0, sp.w]]) T.push(x, -0.6, z, ...n, ...f);
+  boxGeo([], Lb, 0, 0, 0, sp.l, sp.h, sp.w, f, theme.edge);
+  upload(bufs.ct, T);
+  upload(bufs.cl, Lb);
+  cont = { t: T.length / 9, l: Lb.length / 9 };
+}
+
+function build(b) {
+  if (!gl) return;
+  const T = [], Lb = [], ts = [0], ls = [0];
+
+  for (const p of b?.placed ?? []) {
+    if (p.u.pal) {
+      const base = p.u.base, rot = Math.abs(p.dx - p.u.l) > EPS;
+      boxGeo(T, Lb, p.x, p.y, p.z, p.dx, base, p.dz, rgb(WOOD));
+      for (const c of p.u.pal.placed) {
+        const [cx, cz, cdx, cdz] = rot ? [c.z, c.x, c.dz, c.dx] : [c.x, c.z, c.dx, c.dz];
+        boxGeo(T, Lb, p.x + cx, p.y + base + c.y, p.z + cz, cdx, c.dy, cdz, rgb(colorOf(c.u)));
+      }
+    } else {
+      boxGeo(T, Lb, p.x, p.y, p.z, p.dx, p.dy, p.dz, rgb(colorOf(p.u)));
+    }
+    ts.push(T.length / 9);
+    ls.push(Lb.length / 9);
+  }
+  upload(bufs.bt, T);
+  upload(bufs.bl, Lb);
+  geo = { ts, ls };
+}
+
+function mul(a, b) {
+  const r = new Array(16).fill(0);
+  for (let c = 0; c < 4; c++)
+    for (let rr = 0; rr < 4; rr++)
+      for (let k = 0; k < 4; k++) r[c * 4 + rr] += a[k * 4 + rr] * b[c * 4 + k];
+  return r;
+}
+
+function persp(fov, asp, n, f) {
+  const t = 1 / Math.tan(fov / 2);
+  return [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0];
+}
+
+function look(e, c) {
+  const sub = (a, b) => a.map((v, i) => v - b[i]);
+  const nrm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const z = nrm(sub(e, c)), x = nrm(cross([0, 1, 0], z)), y = cross(z, x);
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1];
+}
+
+function mvp(asp) {
+  const sp = curSpace(), c = [sp.l / 2, sp.h / 2, sp.w / 2], d = Math.hypot(sp.l, sp.w, sp.h), fov = 0.6;
+  const r = d / 2 / Math.sin(fov / 2) / cam.z * (asp < 1 ? 1 / asp : 1) * 0.9;
+  const e = [c[0] + r * Math.cos(cam.ph) * Math.cos(cam.th), c[1] + r * Math.sin(cam.ph), c[2] + r * Math.cos(cam.ph) * Math.sin(cam.th)];
+  return mul(persp(fov, asp, Math.max(1, r * 0.05), r + d * 2), look(e, c));
+}
+
+function drawBuf(buf, mode, count, lit) {
+  if (!count) return;
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.vertexAttribPointer(A.p, 3, gl.FLOAT, false, 36, 0);
+  gl.vertexAttribPointer(A.n, 3, gl.FLOAT, false, 36, 12);
+  gl.vertexAttribPointer(A.c, 3, gl.FLOAT, false, 36, 24);
+  gl.uniform1f(U.lit, lit);
+  gl.drawArrays(mode, 0, count);
+}
+
+function labels(m, w, h) {
+  const sp = curSpace();
+  for (const [el, x] of [[$('#lf'), 0], [$('#ld'), sp.l]]) {
+    const p = [x, 0, sp.w / 2, 1];
+    const v = [0, 1, 2, 3].map(i => m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i] * p[3]);
+    el.hidden = v[3] <= 0;
+    el.style.transform = `translate(${(v[0] / v[3] * 0.5 + 0.5) * w}px,${(0.5 - v[1] / v[3] * 0.5) * h}px) translate(-50%,6px)`;
+  }
+}
+
+function draw() {
+  if (!gl) return;
+  const r = stage.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(...theme.bg, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+
+  const m = mvp(W / H);
+  gl.uniformMatrix4fv(U.m, false, new Float32Array(m));
+  drawBuf(bufs.ct, gl.TRIANGLES, cont.t, 1);
+  drawBuf(bufs.cl, gl.LINES, cont.l, 0);
+
+  const k = Math.min(showK, geo.ts.length - 1);
+  gl.enable(gl.POLYGON_OFFSET_FILL);
+  gl.polygonOffset(1, 1);
+  drawBuf(bufs.bt, gl.TRIANGLES, geo.ts[k], 1);
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+  drawBuf(bufs.bl, gl.LINES, geo.ls[k], 0);
+  labels(m, r.width, r.height);
+}
+
+let raf = 0;
+const redraw = () => { raf ||= requestAnimationFrame(() => { raf = 0; draw(); }); };
+
+function rebuild() {
+  if (!gl) return;
+  buildCont(curSpace());
+  build(curBin());
+  redraw();
+}
+
+// ---------- rendering the panels ----------
+
+function renderUnits() {
+  for (const b of document.querySelectorAll('#units button')) b.setAttribute('aria-pressed', b.dataset.u === S.unit);
+}
+
+function renderVehicle() {
+  const v = veh(), l = LU(), w = WU();
+  $('#veh').value = S.veh;
+  $('#custom').hidden = S.veh !== 'custom';
+  $('#custom').innerHTML = [['l', 'Inside length', l], ['w', 'Inside width', l], ['h', 'Inside height', l], ['kg', 'Payload', w]]
+    .map(([k, lab, u]) => `<label><span>${lab}, ${u.u}</span><input type="number" inputmode="decimal" min="1" step="any" data-c="${k}" value="${in1(S.custom[k] * u.k)}"></label>`).join('');
+  $('#plate').innerHTML = [
+    ['Inside length', len(v.l)], ['Inside width', len(v.w)], ['Inside height', len(v.h)],
+    ['Door opening', v.dw ? `${len(v.dw)} × ${len(v.dh)}` : 'Not limited here'],
+    ['Payload', wt(v.kg)], ['Cubic capacity', vol(capOf(v))],
+  ].map(([k, x]) => `<div><dt>${k}</dt><dd>${x}</dd></div>`).join('');
+  $('#vnote').textContent = NOTE[v.g];
+}
+
+function renderPal() {
+  const l = LU(), w = WU();
+  $('#palon').checked = S.pal.on;
+  $('#palset').hidden = !S.pal.on;
+  $('#paltype').value = S.pal.type;
+  $('#palstack').checked = S.pal.stack;
+  $('#palfields').innerHTML = `<label><span>Max height with pallet, ${l.u}</span><input type="number" inputmode="decimal" min="30" step="any" id="palh" value="${in1(S.pal.h * l.k)}"></label>
+    <label><span>Max weight per pallet, ${w.u}</span><input type="number" inputmode="decimal" min="10" step="any" id="palkg" value="${in1(S.pal.kg * w.k)}"></label>`;
+}
+
+function renderItems() {
+  const l = LU(), w = WU();
+  const fields = [['l', 'Length'], ['w', 'Width'], ['h', 'Height'], ['kg', 'Weight', w], ['qty', 'Qty']];
+  const flags = [['up', 'This side up'], ['top', 'Fragile, nothing on top'], ['floor', 'Floor only']];
+
+  $('#items').innerHTML = S.items.map((it, i) => `
+    <div class="item" data-i="${i}">
+      <span class="sw" style="background:${COL[i % COL.length]}"></span>
+      <input class="nm" data-k="name" value="${esc(it.name)}" aria-label="Box name" maxlength="40">
+      <button class="icb" data-del aria-label="Remove ${esc(it.name)}"><svg class="ic"><use href="#i-trash"/></svg></button>
+      <div class="dims">${fields.map(([k, lab, u]) => `<label><span>${lab}</span><input type="number" inputmode="decimal" min="0" step="any" data-k="${k}" value="${k === 'qty' ? it.qty : in1(it[k] * (u ?? l).k)}"></label>`).join('')}</div>
+      <div class="flags">${flags.map(([k, lab]) => `<label class="chk"><input type="checkbox" data-k="${k}"${it[k] ? ' checked' : ''}><span>${lab}</span></label>`).join('')}</div>
+    </div>`).join('') || '<p class="empty">No boxes yet. Add one, paste rows from Excel or open an example.</p>';
+}
+
+function totals() {
+  let n = 0, kg = 0, v = 0;
+  for (const it of S.items) {
+    n += it.qty;
+    kg += it.qty * it.kg;
+    v += it.qty * it.l * it.w * it.h;
+  }
+  $('#totals').innerHTML = `<span>${n0(n)} ${n === 1 ? 'box' : 'boxes'}</span><span>${wt(kg)}</span><span>${vol(v)}</span>`;
+  $('#cnt').textContent = S.items.length ? `${S.items.length} ${S.items.length === 1 ? 'kind' : 'kinds'}` : '';
+  $('#exnote').textContent = `Sizes in ${LU().u}, weight per box in ${WU().u}.${S.ex ? ` Example: ${S.ex}, with sample figures. Change anything.` : ''}`;
+}
+
+function renderAll() {
+  renderUnits();
+  renderVehicle();
+  renderPal();
+  renderItems();
+  totals();
+}
+
+function renderResults() {
+  const b = curBin(), sp = curSpace(), capv = capOf(sp);
+  const st = b ? loadStats(b, sp) : { vol: 0, kg: 0, n: 0, cx: 0, cz: 0 };
+
+  $('#empty').hidden = view === 'chal' || !!(b && b.placed.length);
+
+  const nL = view === 'auto' && res ? res.loads.length : 0;
+  $('#loads').hidden = nL < 2;
+  $('#loads').innerHTML = nL < 2 ? '' : res.loads.map((_, i) => `<button data-l="${i}" aria-pressed="${i === li}">Load ${i + 1}</button>`).join('');
+
+  $('#s-space').innerHTML = `<p class="lab">Space used</p><p class="fig">${n1(st.vol / capv * 100)}%</p><p class="sub">${vol(st.vol)} of ${vol(capv)}</p>`;
+  $('#s-wt').innerHTML = `<p class="lab">Weight</p><p class="fig">${wt(st.kg)}</p><p class="sub">${n1(st.kg / sp.kg * 100)}% of the ${wt(sp.kg)} payload</p>`;
+
+  let sub;
+  if (view === 'chal') {
+    sub = `of ${n0(ch.total)} to load`;
+  } else {
+    const leftN = res.left.reduce((s, u) => s + boxCount(u), 0), more = res.loads.length - 1;
+    if (leftN) sub = `${n0(leftN)} can't go in this vehicle`;
+    else if (more) sub = `of ${n0(res.total)}. The rest go in ${more} more ${more === 1 ? 'load' : 'loads'}`;
+    else sub = res.total ? `All ${n0(res.total)} fit in one load` : 'Nothing to load yet';
+  }
+  $('#s-box').innerHTML = `<p class="lab">${view === 'chal' ? 'Boxes you loaded' : 'Boxes in this load'}</p><p class="fig">${n0(st.n)}</p><p class="sub">${sub}</p>`;
+
+  const ok = Math.abs(st.cx) <= 5, okz = Math.abs(st.cz) <= 5, side = Math.abs(st.cx).toFixed(1);
+  let bal;
+  if (!st.kg) bal = 'Nothing loaded yet';
+  else if (ok) bal = `Centre of weight ${side}% from the middle, inside the 5% guide`;
+  else bal = `Centre of weight ${side}% toward the ${st.cx > 0 ? 'doors' : 'front'}. Move heavy boxes ${st.cx > 0 ? 'forward' : 'back'}`;
+  if (st.kg && !okz) bal += `. Also ${Math.abs(st.cz).toFixed(1)}% off centre side to side`;
+  $('#s-bal').innerHTML = `<p class="lab">Balance</p>
+    <div class="meter" role="img" aria-label="${esc(bal)}"><span class="band"></span><span class="dot${ok ? '' : ' bad'}" style="left:${clamp(50 + st.cx, 0, 100)}%"></span></div>
+    <div class="ends"><span>Front</span><span>Doors</span></div>
+    <p class="sub${ok && okz ? '' : ' badt'}">${bal}</p>`;
+
+  const al = $('#unfit');
+  if (view === 'auto' && res.left.length) {
+    const g = new Map();
+    for (const u of res.left) {
+      const k = nameOf(u);
+      g.set(k, { n: (g.get(k)?.n || 0) + boxCount(u), why: why(u, sp) });
+    }
+    al.innerHTML = `<span>Can't go in a ${esc(veh().name)}: ${[...g].map(([k, v]) => `${v.n} × ${esc(k)}, ${v.why}`).join('; ')}.</span><button class="btn" data-go="best">Compare vehicles</button>`;
+    al.hidden = false;
+  } else {
+    al.hidden = true;
+  }
+
+  renderPlan();
+  renderChal();
+}
+
+function renderPlan() {
+  const b = res?.loads[li];
+  if (!b) {
+    $('#p-plan').innerHTML = '<p>Nothing packed yet. Add boxes on the left.</p>';
+    return;
+  }
+
+  const where = s => `${dist(s.x0)} to ${dist(s.x1)} from the front, ${s.fl && s.up ? 'on the floor and stacked' : s.fl ? 'on the floor' : 'stacked on top'}`;
+  let intro = res.loads.length > 1
+    ? `Load ${li + 1} of ${res.loads.length}. Load in this order, from the front of the vehicle back to the doors.`
+    : 'Load in this order, from the front of the vehicle back to the doors.';
+  if (b.gap > 5) intro += ` The load sits in the middle of the floor, ${dist(b.gap)} from the front wall, so its weight is balanced. Block or brace it at both ends.`;
+
+  let html = `<p>${intro}</p><table class="stack"><thead><tr><th class="n">Step</th><th>What</th><th class="n">How many</th><th>Where</th></tr></thead><tbody>${
+    steps(b).map((s, i) => `<tr><td class="n" data-l="Step">${i + 1}</td><td data-l="What"><span class="sw" style="background:${colorOf(s.u)}"></span>${esc(s.u.pal ? (s.n > 1 ? 'Pallets' : 'Pallet') + ' with ' + palSummary(s.u.pal) : nameOf(s.u))}</td><td class="n" data-l="How many">${s.n}</td><td data-l="Where">${where(s)}</td></tr>`).join('')
+  }</tbody></table>`;
+
+  const pals = b.placed.filter(p => p.u.pal);
+  if (pals.length) {
+    html += `<h3 style="font-size:15px;font-weight:600;margin:24px 0 8px">Pallets in this load</h3><table class="stack"><thead><tr><th class="n">Pallet</th><th>On it</th><th class="n">Height</th><th class="n">Weight</th></tr></thead><tbody>${
+      pals.map((p, i) => `<tr><td class="n" data-l="Pallet">${i + 1}</td><td data-l="On it">${esc(palSummary(p.u.pal))}</td><td class="n" data-l="Height">${dist(p.u.h)}</td><td class="n" data-l="Weight">${wt(p.u.kg)}</td></tr>`).join('')
+    }</tbody></table>`;
+  }
+  $('#p-plan').innerHTML = html;
+}
+
+// ---------- challenge ----------
+
+function startChal() {
+  const us = prep(), sp = spaceOf(veh()), groups = new Map();
+  for (const u of us) {
+    const k = u.pal ? 'p' + palSummary(u.pal) : 't' + u.t;
+    if (!groups.has(k)) {
+      const ors = orients(u, sp), keys = new Set(ors.map(o => o.join()));
+      const blocked = orients(u, { ...sp, dh: undefined, dw: undefined }).filter(o => !keys.has(o.join()));
+      groups.set(k, { u, left: [], ors, blocked, oi: 0 });
+    }
+    groups.get(k).left.push(u);
+  }
+  ch = { sp, b: bin(sp), q: [...groups.values()].filter(g => g.ors.length), total: us.reduce((s, u) => s + boxCount(u), 0), msg: '' };
+}
+
+function verdict() {
+  const capv = capOf(ch.sp), you = ch.b.vol / capv * 100, cpu = (res?.loads[0]?.vol ?? 0) / capv * 100;
+  ch.msg = you >= cpu - 0.05
+    ? `You filled ${n1(you)}% of the space and matched or beat the computer's ${n1(cpu)}%. Good loading.`
+    : `You filled ${n1(you)}%. The computer filled ${n1(cpu)}%. Tip: load the biggest boxes first and turn them so they fill the width.`;
+}
+
+function renderChal() {
+  if (!ch || tab !== 'chal') return;
+  const box = $('#chalbox'), story = cmode === 'story';
+  box.hidden = story && (playing === null || !!result);
+  if (box.hidden) return;
+
+  const capv = capOf(ch.sp), you = ch.b.vol / capv * 100, cpu = (res?.loads[0]?.vol ?? 0) / capv * 100, l = LU();
+  const dims = o => `${in1(o[0] * l.k)} × ${in1(o[2] * l.k)} × ${in1(o[1] * l.k)}`;
+  const anyBlocked = ch.q.some(g => g.blocked.length);
+
+  box.innerHTML = `
+    ${story ? `<p class="goal" style="margin-top:16px"><b>Goal</b> ${esc(STORY[playing].goalText)}</p>` : `<p>Load the same boxes yourself. Pick a box, choose which way it sits, then load it. Each box goes into the first free space from the front. Can you fill more of the ${esc(veh().name)} than the computer?</p>`}
+    <div class="score">
+      <div><p class="lab">You</p><p class="fig">${n1(you)}%</p></div>
+      <div><p class="lab">${story ? 'GANTRY' : 'Computer'}</p><p class="fig">${n1(cpu)}%</p></div>
+      <button class="btn" data-ch="reset">Start again</button><button class="btn pri" data-ch="finish">Finish and compare</button>
+    </div>
+    ${ch.msg ? `<p class="chmsg" role="status">${esc(ch.msg)}</p>` : ''}
+    <p class="note">Each option is length × width × height as the box sits in the vehicle, in ${l.u}.${anyBlocked ? ' Crossed-out options fit inside but not through the doors.' : ''}</p>
+    ${ch.q.map((g, i) => `<div class="crow">
+      <span class="sw" style="background:${colorOf(g.u)}"></span>
+      <div><strong style="font-weight:500">${esc(nameOf(g.u))}</strong><br><span class="muted" style="font-size:13px">${g.left.length} left</span></div>
+      <div class="seg" role="group" aria-label="Which way it sits">${g.ors.map((o, j) => `<button data-q="${i}" data-o="${j}" aria-pressed="${g.oi === j}">${dims(o)}</button>`).join('')}${g.blocked.map(o => `<button class="blk" disabled aria-label="${dims(o)}, too big for the doors">${dims(o)}</button>`).join('')}</div>
+      <div class="acts"><button class="btn" data-q="${i}" data-n="1"${g.left.length ? '' : ' disabled'}>Load 1</button><button class="btn" data-q="${i}" data-n="half"${g.left.length > 1 ? '' : ' disabled'}>Load half</button><button class="btn" data-q="${i}" data-n="all"${g.left.length ? '' : ' disabled'}>Load all</button></div>
+    </div>`).join('')}`;
+}
+
+$('#p-chal').addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.st) return storyAction(t);
+  if (!ch || !(t.dataset.ch || t.dataset.q)) return;
+  const sel = t.dataset.ch ? `[data-ch="${t.dataset.ch}"]` : t.dataset.o ? `[data-q="${t.dataset.q}"][data-o="${t.dataset.o}"]` : `[data-q="${t.dataset.q}"][data-n="${t.dataset.n}"]`;
+
+  if (t.dataset.ch === 'reset') startChal();
+  else if (t.dataset.ch === 'finish' && cmode === 'story' && playing !== null) return finishChapter();
+  else if (t.dataset.ch === 'finish') verdict();
+  else if (t.dataset.o) ch.q[+t.dataset.q].oi = +t.dataset.o;
+  else if (t.dataset.n) {
+    const g = ch.q[+t.dataset.q], want = t.dataset.n === 'all' ? g.left.length : t.dataset.n === 'half' ? Math.ceil(g.left.length / 2) : 1;
+    let put = 0;
+    while (put < want && g.left.length && ch.b.put(g.left[0], [g.ors[g.oi]], `c${t.dataset.q}:${g.oi}`)) {
+      g.left.shift();
+      put++;
+    }
+    if (!put) ch.msg = `No room for ${nameOf(g.u)} that way. Turn it, or load something else.`;
+    else if (put < want) ch.msg = `Loaded ${put}. The rest don't fit that way.`;
+    else ch.msg = '';
+    if (ch.q.every(q => !q.left.length)) verdict();
+  }
+
+  rebuild();
+  renderResults();
+  $('#p-chal').querySelector(sel)?.focus();
+});
+
+// ---------- best vehicle ----------
+
+function compare() {
+  const us = prep();
+  if (!us.length) {
+    $('#cmpout').innerHTML = '<p>Add boxes first.</p>';
+    return;
+  }
+
+  const rows = VEH.map(v => {
+    const sp = spaceOf(v), r = packAll(us, sp, us.length > 300), cap = capOf(sp);
+    let used = 0, heavy = 0;
+    for (const b of r.loads) {
+      used += b.vol;
+      heavy = Math.max(heavy, b.kg / sp.kg);
+    }
+    const leftN = r.left.reduce((s, u) => s + boxCount(u), 0);
+    return { v, n: r.loads.length, leftN, fill: r.loads.length ? used / (cap * r.loads.length) : 0, heavy, rank: leftN * 1e15 + r.loads.length * 1e9 + cap };
+  }).sort((a, b) => a.rank - b.rank);
+
+  $('#cmpout').innerHTML = `<table class="stack"><thead><tr><th>Vehicle</th><th class="n">Loads</th><th class="n">Space used</th><th class="n">Heaviest load</th><th></th></tr></thead><tbody>${
+    rows.map((r, i) => `<tr><td data-l="Vehicle">${esc(r.v.name)}${i === 0 && !r.leftN ? '<span class="tag">Best fit</span>' : ''}${r.v.id === S.veh ? '<span class="muted"> (selected)</span>' : ''}</td>
+      <td class="n" data-l="Loads">${r.leftN ? `${r.n}, ${r.leftN} can't fit` : r.n}</td><td class="n" data-l="Space used">${n1(r.fill * 100)}%</td><td class="n" data-l="Heaviest load">${n1(r.heavy * 100)}% of payload</td>
+      <td class="n" data-l=""><button class="btn" data-use="${r.v.id}"${r.v.id === S.veh ? ' disabled' : ''}>Use this</button></td></tr>`).join('')
+  }</tbody></table><p class="note">Space used is the average across all loads.</p>`;
+}
+
+$('#cmp').addEventListener('click', () => {
+  const b = $('#cmp');
+  b.disabled = true;
+  b.textContent = 'Comparing…';
+  setTimeout(() => {
+    compare();
+    b.disabled = false;
+    b.textContent = 'Compare again';
+  }, 30);
+});
+
+$('#cmpout').addEventListener('click', e => {
+  const id = e.target.closest('[data-use]')?.dataset.use;
+  if (!id) return;
+  S.veh = id;
+  renderVehicle();
+  setTab('plan');
+  changed(true);
+});
+
+// ---------- pack and tabs ----------
+
+function pack() {
+  stopPlay();
+  const us = prep(), sp = spaceOf(veh());
+  res = packAll(us, sp, us.length > 600);
+  for (const b of res.loads) centre(b, sp);
+  res.sp = sp;
+  res.total = us.reduce((s, u) => s + boxCount(u), 0);
+  if (S.items.reduce((s, it) => s + it.qty, 0) > MAX_BOXES) msg(`Planning the first ${n0(MAX_BOXES)} boxes only. Split bigger jobs into several plans.`);
+  li = 0;
+  ch = null;
+  $('#cmpout').innerHTML = '';
+  $('#cmp').textContent = 'Compare all vehicles';
+  if (tab === 'chal') startChal();
+  rebuild();
+  renderResults();
+}
+
+let tmr = 0;
+function changed(now) {
+  save();
+  totals();
+  clearTimeout(tmr);
+  tmr = setTimeout(pack, now ? 0 : 350);
+}
+
+function setTab(t) {
+  tab = t;
+  for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', b.dataset.tab === t);
+  for (const p of ['plan', 'best', 'chal']) $('#p-' + p).hidden = p !== t;
+  if (t === 'chal' && !ch) startChal();
+  view = t === 'chal' ? 'chal' : 'auto';
+  stopPlay();
+  rebuild();
+  renderResults();
+  if (t === 'chal') {
+    renderStory();
+    if (sview === 'port') buildPort(STORY[ST.sel].port);
+    anim();
+  }
+}
+
+document.querySelector('.tabs').addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]');
+  if (t) setTab(t.dataset.tab);
+});
+
+document.querySelector('.tabs').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const ids = ['plan', 'best', 'chal'], i = (ids.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : 2)) % 3;
+  setTab(ids[i]);
+  $('#t-' + ids[i]).focus();
+});
+
+$('#unfit').addEventListener('click', e => {
+  if (!e.target.closest('[data-go]')) return;
+  setTab('best');
+  $('#cmp').click();
+});
+
+// ---------- play loading ----------
+
+let playRaf = 0;
+
+function setPlay(on) {
+  $('#play').innerHTML = `<svg class="ic"><use href="#i-${on ? 'stop' : 'play'}"/></svg><span>${on ? 'Stop' : 'Play loading'}</span>`;
+}
+
+function stopPlay() {
+  cancelAnimationFrame(playRaf);
+  playRaf = 0;
+  showK = Infinity;
+  $('#cap').hidden = true;
+  setPlay(false);
+}
+
+$('#play').addEventListener('click', () => {
+  if (playRaf) {
+    stopPlay();
+    redraw();
+    return;
+  }
+  const b = curBin();
+  if (!b || !b.placed.length) return;
+
+  const n = b.placed.length, dur = clamp(n * 50, 2500, 9000), t0 = performance.now();
+  setPlay(true);
+  const step = now => {
+    const k = Math.min(n, 1 + Math.floor((now - t0) / dur * n)), u = b.placed[k - 1].u;
+    showK = k;
+    $('#cap').hidden = false;
+    $('#cap').textContent = u.pal ? `Pallet ${k} of ${n}: ${palSummary(u.pal)}` : `${k} of ${n}: ${nameOf(u)}`;
+    draw();
+    if (k < n) {
+      playRaf = requestAnimationFrame(step);
+    } else {
+      playRaf = 0;
+      showK = Infinity;
+      setPlay(false);
+    }
+  };
+  playRaf = requestAnimationFrame(step);
+});
+
+// ---------- camera input ----------
+
+function setView(v) {
+  [cam.th, cam.ph] = VIEWS[v];
+  cam.z = 1;
+  for (const b of document.querySelectorAll('#views button')) b.setAttribute('aria-pressed', b.dataset.v === v);
+  redraw();
+}
+
+$('#views').addEventListener('click', e => {
+  const v = e.target.closest('[data-v]')?.dataset.v;
+  if (v) setView(v);
+});
+
+const ptrs = new Map();
+let pinch = 0;
+
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+});
+
+cv.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId);
+  if (!p) return;
+  if (ptrs.size === 1) {
+    cam.th += (e.clientX - p[0]) * 0.008;
+    cam.ph = clamp(cam.ph + (e.clientY - p[1]) * 0.008, 0.02, 1.55);
+  }
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch) cam.z = clamp(cam.z * d / pinch, 0.5, 6);
+    pinch = d;
+  }
+  redraw();
+});
+
+const lift = e => { ptrs.delete(e.pointerId); pinch = 0; };
+cv.addEventListener('pointerup', lift);
+cv.addEventListener('pointercancel', lift);
+
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  cam.z = clamp(cam.z * Math.exp(-e.deltaY * 0.0015), 0.5, 6);
+  redraw();
+}, { passive: false });
+
+cv.addEventListener('keydown', e => {
+  const k = e.key;
+  if (k === 'ArrowLeft') cam.th -= 0.1;
+  else if (k === 'ArrowRight') cam.th += 0.1;
+  else if (k === 'ArrowUp') cam.ph = clamp(cam.ph + 0.08, 0.02, 1.55);
+  else if (k === 'ArrowDown') cam.ph = clamp(cam.ph - 0.08, 0.02, 1.55);
+  else if (k === '+' || k === '=') cam.z = clamp(cam.z * 1.15, 0.5, 6);
+  else if (k === '-') cam.z = clamp(cam.z / 1.15, 0.5, 6);
+  else return;
+  e.preventDefault();
+  redraw();
+});
+
+$('#loads').addEventListener('click', e => {
+  const l = e.target.closest('[data-l]');
+  if (!l) return;
+  li = +l.dataset.l;
+  stopPlay();
+  rebuild();
+  renderResults();
+});
+
+// ---------- inputs ----------
+
+$('#veh').innerHTML = [...new Set(VEH.map(v => v.g))]
+  .map(g => `<optgroup label="${g}">${VEH.flatMap(v => v.g === g ? [`<option value="${v.id}">${v.name}</option>`] : []).join('')}</optgroup>`)
+  .join('') + '<optgroup label="Other"><option value="custom">Your own size</option></optgroup>';
+$('#paltype').innerHTML = Object.entries(PAL).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
+$('#ex').innerHTML += EX.map((x, i) => `<option value="${i}">${x.name}</option>`).join('');
+
+$('#veh').addEventListener('change', e => {
+  S.veh = e.target.value;
+  renderVehicle();
+  changed(true);
+});
+
+$('#custom').addEventListener('input', e => {
+  const k = e.target.dataset.c, v = Number(e.target.value);
+  if (!k || e.target.value === '' || !(v > 0)) return;
+  S.custom[k] = v / (k === 'kg' ? WU().k : LU().k);
+  changed();
+});
+
+$('#palon').addEventListener('change', e => {
+  S.pal.on = e.target.checked;
+  renderPal();
+  changed(true);
+});
+
+$('#paltype').addEventListener('change', e => {
+  S.pal.type = e.target.value;
+  changed(true);
+});
+
+$('#palstack').addEventListener('change', e => {
+  S.pal.stack = e.target.checked;
+  changed(true);
+});
+
+$('#palfields').addEventListener('input', e => {
+  const v = Number(e.target.value);
+  if (e.target.value === '' || !(v > 0)) return;
+  if (e.target.id === 'palh') S.pal.h = clamp(v / LU().k, 30, 300);
+  else S.pal.kg = clamp(v / WU().k, 10, 3000);
+  changed();
+});
+
+$('#items').addEventListener('input', e => {
+  const el = e.target, row = el.closest('.item'), k = el.dataset.k;
+  if (!row || !k) return;
+  const it = S.items[+row.dataset.i];
+
+  if (k === 'name') {
+    it.name = el.value.slice(0, 40);
+  } else if (el.type === 'checkbox') {
+    it[k] = el.checked;
+  } else {
+    const v = Number(el.value);
+    if (el.value === '' || !Number.isFinite(v) || v < 0) return;
+    if (k === 'qty') it.qty = Math.min(2000, Math.round(v));
+    else if (k === 'kg') it.kg = Math.min(50000, v / WU().k);
+    else it[k] = clamp(v / LU().k, 1, 2000);
+  }
+  S.ex = '';
+  changed();
+});
+
+$('#items').addEventListener('click', e => {
+  const row = e.target.closest('[data-del]')?.closest('.item');
+  if (!row) return;
+  S.items.splice(+row.dataset.i, 1);
+  S.ex = '';
+  renderItems();
+  changed(true);
+});
+
+$('#add').addEventListener('click', () => {
+  if (S.items.length >= 30) return msg('Up to 30 kinds of box per plan.');
+  S.items.push({ name: `Carton ${String.fromCharCode(65 + S.items.length % 26)}`, l: 60, w: 40, h: 40, kg: 12, qty: 10, up: false, top: false, floor: false });
+  S.ex = '';
+  renderItems();
+  changed(true);
+  $('#items .item:last-child .nm').focus();
+});
+
+$('#pasteadd').addEventListener('click', () => {
+  const l = LU().k, w = WU().k;
+  let added = 0, skipped = 0;
+
+  for (const line of $('#pastebox').value.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const c = line.split(/\t|;|,/).map(s => s.trim());
+    const [L, W, H, KG, Q] = c.slice(1, 6).map(Number);
+    if (S.items.length >= 30 || ![L, W, H].every(v => v > 0)) {
+      skipped++;
+      continue;
+    }
+    S.items.push({ name: (c[0] || 'Box').slice(0, 40), l: clamp(L / l, 1, 2000), w: clamp(W / l, 1, 2000), h: clamp(H / l, 1, 2000), kg: KG > 0 ? KG / w : 0, qty: Q > 0 ? Math.min(2000, Math.round(Q)) : 1, up: false, top: false, floor: false });
+    added++;
+  }
+
+  if (added) {
+    $('#pastebox').value = '';
+    S.ex = '';
+    renderItems();
+    changed(true);
+  }
+  msg(`Added ${added} ${added === 1 ? 'box' : 'boxes'}${skipped ? `. Skipped ${skipped} ${skipped === 1 ? 'line' : 'lines'} without three sizes, like a header row` : ''}.`);
+});
+
+$('#units').addEventListener('click', e => {
+  const u = e.target.closest('[data-u]')?.dataset.u;
+  if (!u || u === S.unit) return;
+  S.unit = u;
+  save();
+  renderAll();
+  renderResults();
+});
+
+$('#ex').addEventListener('change', e => {
+  const x = EX[+e.target.value];
+  e.target.value = '';
+  if (!x) return;
+  leaveStory();
+  S = parsePlan({ ...x.plan, unit: S.unit, ex: x.name });
+  renderAll();
+  setView('3d');
+  changed(true);
+});
+
+// ---------- share, print, messages ----------
+
+let msgT = 0;
+function msg(text, html) {
+  const m = $('#msg');
+  m.hidden = false;
+  if (html) m.innerHTML = html;
+  else m.textContent = text;
+  clearTimeout(msgT);
+  msgT = setTimeout(() => { m.hidden = true; }, html ? 12000 : 4000);
+}
+
+$('#share').addEventListener('click', async () => {
+  const url = location.href.split('#')[0] + '#plan=' + enc(S);
+  try {
+    await navigator.clipboard.writeText(url);
+    msg('Link copied. Anyone who opens it sees this plan.');
+  } catch {
+    msg('', `Copy this link to share the plan:<input readonly value="${esc(url)}" aria-label="Link to this plan">`);
+    $('#msg input').select();
+  }
+});
+
+$('#print').addEventListener('click', () => {
+  draw();
+  $('#printimg').src = cv.toDataURL('image/png');
+  $('#printhead').textContent = `Load plan: ${veh().name}`;
+  try {
+    window.print();
+  } catch {
+    msg('Printing is blocked here. Open the page in its own tab to print.');
+  }
+});
+
+// ---------- story mode: Last Box Out ----------
+// A season at Harbourline Freight. Each chapter swaps a fixed plan in, you load it in the challenge,
+// and GANTRY (the auto-pack result) is the score to beat.
+
+const PORTS = {
+  rtm: { name: 'Rotterdam', land: 'Netherlands', ll: [4.05, 51.95], lb: [-6, 3, 'end'] },
+  ant: { name: 'Antwerp', land: 'Belgium', ll: [4.3, 51.25], lb: [0, 13, 'middle'] },
+  ham: { name: 'Hamburg', land: 'Germany', ll: [9.95, 53.53], lb: [6, -3, 'start'] },
+  sin: { name: 'Singapore', land: 'Singapore', ll: [103.8, 1.26], lb: [6, 10, 'start'] },
+  hfx: { name: 'Halifax', land: 'Canada', ll: [-63.57, 44.64], lb: [6, 10, 'start'] },
+  tor: { name: 'Toronto', land: 'Canada', ll: [-79.38, 43.65], lb: [-6, -4, 'end'] },
+  sha: { name: 'Shanghai', land: 'China', ll: [121.9, 30.9], lb: [6, 3, 'start'] },
+  bus: { name: 'Busan', land: 'South Korea', ll: [129.04, 35.08], lb: [6, -2, 'start'] },
+  nyc: { name: 'New York', land: 'United States', ll: [-74.05, 40.67], lb: [-6, 9, 'end'] },
+  col: { name: 'Colón', land: 'Panama', ll: [-79.9, 9.35], lb: [6, 3, 'start'] },
+  lax: { name: 'Los Angeles', land: 'United States', ll: [-118.25, 33.74], lb: [-6, 3, 'end'] },
+  sts: { name: 'Santos', land: 'Brazil', ll: [-46.3, -23.97], lb: [6, 4, 'start'] },
+  psd: { name: 'Port Said', land: 'Egypt', ll: [32.3, 31.26], lb: [6, -2, 'start'] },
+  tng: { name: 'Tanger Med', land: 'Morocco', ll: [-5.5, 35.89], lb: [-6, 8, 'end'] },
+  jea: { name: 'Jebel Ali', land: 'United Arab Emirates', ll: [55.06, 25.01], lb: [6, 8, 'start'] },
+  cmb: { name: 'Colombo', land: 'Sri Lanka', ll: [79.85, 6.95], lb: [-6, 3, 'end'] },
+  dur: { name: 'Durban', land: 'South Africa', ll: [31.03, -29.87], lb: [6, 3, 'start'] },
+  syd: { name: 'Sydney', land: 'Australia', ll: [151.2, -33.97], lb: [6, 3, 'start'] },
+};
+
+// Sea lanes as [lon, lat] waypoints that stay off the coastlines.
+const CH_W = [[4.05, 51.95], [2.2, 51.3], [-1.5, 50.2], [-5.8, 49.2]];
+const AE1 = [...CH_W, [-9.8, 44.5], [-9.9, 38], [-6.5, 36.1], [-5.5, 35.95], [0, 37], [9.5, 37.8], [12, 36.8], [20, 34.2], [28, 33.2], [32.3, 31.26], [32.55, 29.9], [33.8, 27.6], [36.5, 23.5], [39.5, 18], [42.2, 14.5], [43.4, 12.5], [46, 12], [51.5, 12.6], [60, 11], [70, 8], [77, 5.8], [80.5, 5.6], [88, 5.8], [95.5, 6], [97.8, 5.2], [100.2, 3.2], [102.5, 1.9], [103.8, 1.26]];
+const AE2 = [[103.8, 1.26], [105, 2.5], [107, 5.5], [109.8, 10.5], [112, 14.5], [114.8, 18.5], [118.5, 22.3], [120.5, 25.5], [122.6, 29.5], [121.9, 30.9]];
+const FEED = [[4.3, 51.25], [3.7, 51.45], [3.3, 51.65], [4.05, 51.95], [4.6, 52.8], [5.2, 53.6], [7, 54.05], [8.4, 54.05], [8.75, 53.95], [9.95, 53.53]];
+const TA = [...CH_W, [-15, 48.5], [-30, 47], [-45, 45], [-55, 43.6], [-63.57, 44.64], [-66, 42.8], [-70, 40.6], [-74.05, 40.67]];
+const PAN = [[-74.05, 40.67], [-72, 37], [-70, 30], [-71.5, 21.2], [-73.8, 20.1], [-76, 16], [-79.9, 9.35], [-79.55, 8.9], [-80, 7.4], [-85, 9.2], [-92, 13.2], [-101, 16.2], [-106, 20.3], [-112, 24.5], [-116, 30.5], [-118.25, 33.74]];
+const ESA = [...CH_W, [-9.8, 44.5], [-12, 35], [-20, 22], [-28, 10], [-33, -4], [-35, -10], [-38, -16], [-41, -23], [-46.3, -23.97]];
+const GULF = [[103.8, 1.26], [102.5, 1.9], [100.2, 3.2], [97.8, 5.2], [95.5, 6], [88, 5.8], [80.5, 5.6], [79.85, 6.95], [72, 12], [64, 19.5], [59, 23.6], [56.6, 26.4], [55.06, 25.01]];
+const CAPE = [[103.8, 1.26], [102.5, 1.9], [100.2, 3.2], [97.8, 5.2], [95.5, 6], [85, 0], [70, -15], [55, -25], [40, -32], [31.03, -29.87], [25, -35.2], [18, -35.5], [5, -30], [-20, -27], [-40, -25.2], [-46.3, -23.97]];
+const OCE = [[103.8, 1.26], [105.5, -1.5], [106.5, -4.5], [112, -5.6], [115.75, -8.75], [114.5, -14], [112.8, -22], [113, -30], [114.5, -35.5], [125, -36.3], [135, -36.8], [141, -39.4], [146.2, -39.7], [150.3, -37.5], [151.2, -33.97]];
+const KOR = [[121.9, 30.9], [124.5, 32.5], [127.5, 34], [129.04, 35.08]];
+const ROAD_EU = [[4.05, 51.95], [4.48, 51.92], [4.6, 51.6], [4.3, 51.25]];
+const ROAD_CA = [[-63.57, 44.64], [-64.8, 46.1], [-66.6, 45.96], [-68.3, 47.4], [-71.2, 46.8], [-73.57, 45.5], [-76.5, 44.23], [-79.38, 43.65]];
+
+const LANES = [
+  { name: 'Asia–Europe', pts: [...AE1, ...AE2.slice(1)], calls: ['rtm', 'tng', 'psd', 'sin', 'sha'] },
+  { name: 'Transatlantic', pts: TA, calls: ['rtm', 'hfx', 'nyc'] },
+  { name: 'Panama Canal', pts: PAN, calls: ['nyc', 'col', 'lax'] },
+  { name: 'Europe–South America', pts: ESA, calls: ['rtm', 'sts'] },
+  { name: 'Asia–Gulf', pts: GULF, calls: ['sin', 'cmb', 'jea'] },
+  { name: 'Cape of Good Hope', pts: CAPE, calls: ['sin', 'dur', 'sts'] },
+  { name: 'Asia–Australia', pts: OCE, calls: ['sin', 'syd'] },
+  { name: 'China–Korea', pts: KOR, calls: ['sha', 'bus'] },
+  { name: 'North Sea feeder', pts: FEED, calls: ['ant', 'rtm', 'ham'], feeder: true },
+];
+
+const SHIPS = [
+  ['Atlas Meridian', 0, 0], ['Blue Horizon', 0, 0.35], ['Southern Cross', 0, 0.7], ['Northern Star', 1, 0.1], ['Silver Tern', 1, 0.62],
+  ['Coral Bay', 2, 0.2], ['Iron Gull', 3, 0.45], ['Amber Wave', 4, 0.3], ['Cape Runner', 5, 0.15], ['Ocean Lark', 6, 0.5],
+  ['Pacific Dawn', 7, 0.7], ['Elbe Express', 8, 0.25], ['Scheldt Trader', 8, 0.8],
+].map(([name, lane, off]) => ({ name, lane, off }));
+
+const fwd = a => [...a].reverse();
+const LEGS = [
+  { pts: ROAD_EU, road: true },
+  { pts: FEED },
+  { pts: [...fwd(FEED.slice(3)), ...AE1.slice(1)] },
+  { pts: fwd(AE1) },
+  { pts: TA.slice(0, 9) },
+  { pts: ROAD_CA, road: true },
+];
+
+const STORY = [
+  {
+    port: 'rtm', title: 'Holiday rush', road: true,
+    brief: 'Parcels for the city shops, and every shop wants them before the holidays. Big boxes in first, then fill the gaps. A van is small, so every gap shows.',
+    goalText: 'Fill at least 70% of the van', goal: r => r.you >= 70,
+    tip: 'Big first, small last. Small boxes are your filler, so keep them for the gaps.',
+    plan: { veh: 'van', items: [
+      { name: 'Large parcel', l: 60, w: 40, h: 40, kg: 8, qty: 50 },
+      { name: 'Medium parcel', l: 40, w: 40, h: 30, kg: 4, qty: 90 },
+      { name: 'Small parcel', l: 30, w: 20, h: 20, kg: 1.5, qty: 120 },
+      { name: 'Flat parcel', l: 80, w: 60, h: 12, kg: 3, qty: 24 },
+    ] },
+  },
+  {
+    port: 'ant', title: 'Opening night',
+    brief: "A new hotel in Hamburg opens on Friday, and its glassware leaves Antwerp on tonight's feeder ship. One cracked crate and the opening is ruined. Glass rides on top, and nothing goes on top of glass.",
+    goalText: 'Load every glassware crate and fill at least 45%', goal: r => r.firstLeft === 0 && r.you >= 45,
+    tip: 'Fragile goes last, on top. Load it first and you lose all the space above it.',
+    plan: { veh: 'c20', items: [
+      { name: 'Glassware crate', l: 60, w: 40, h: 35, kg: 22, qty: 24, up: true, top: true },
+      { name: 'Linen carton', l: 60, w: 50, h: 40, kg: 14, qty: 90 },
+      { name: 'Kitchen equipment', l: 120, w: 80, h: 100, kg: 180, qty: 4, up: true },
+    ] },
+  },
+  {
+    port: 'ham', title: 'Heavy metal',
+    brief: "Gearbox parts for a factory in Singapore. The steel is heavy and the crates are small, so the weight piles up fast. Put it all at one end and the crane won't lift the box level. Keep the heavy crates in the middle.",
+    goalText: 'Keep the centre of weight within 5% of the middle', goal: r => r.bal,
+    tip: 'Heavy in the middle, light at the ends. Check the weight as well as the space: weight can run out first.',
+    plan: { veh: 'c20', items: [
+      { name: 'Steel gear crate', l: 100, w: 80, h: 50, kg: 640, qty: 34 },
+      { name: 'Insulation carton', l: 120, w: 100, h: 110, kg: 30, qty: 6, up: true },
+    ] },
+  },
+  {
+    port: 'sin', title: 'The Singapore order',
+    brief: 'A distributor in Rotterdam wants everything on EUR pallets, ready for the forklift. The pallets are built for you. Your job is the order and the turn. They can be stacked, so plan your layers.',
+    goalText: 'Fill at least 42% of the 40ft container', goal: r => r.you >= 42,
+    tip: 'Pallets are big boxes with rules. Turn them so they fit the width with the least gap.',
+    plan: { veh: 'c40', pal: { on: true, type: 'eur', h: 160, kg: 900, stack: true }, items: [
+      { name: 'Electronics carton', l: 50, w: 40, h: 30, kg: 9, qty: 300 },
+      { name: 'Monitor carton', l: 70, w: 20, h: 50, kg: 7, qty: 80, up: true },
+    ] },
+  },
+  {
+    port: 'rtm', title: "The sofa that wouldn't go in",
+    brief: "Furniture for Halifax. Stood on end, the sofa cartons fit inside a High Cube, but not through its doors. Lay them down and build around them.",
+    goalText: 'Fill at least 60% of the High Cube', goal: r => r.you >= 60,
+    tip: 'Check the doors, not just the inside. A box that fits inside can still be stuck outside.',
+    plan: { veh: 'c40hc', items: [
+      { name: 'Chairs, 2 per carton', l: 60, w: 55, h: 95, kg: 14, qty: 24, up: true },
+      { name: 'Dining table, flat pack', l: 180, w: 95, h: 18, kg: 40, qty: 24 },
+      { name: 'Armchair carton', l: 90, w: 85, h: 95, kg: 32, qty: 16, up: true },
+      { name: 'Sofa carton', l: 265, w: 100, h: 90, kg: 70, qty: 8 },
+      { name: 'Floor lamp carton', l: 40, w: 40, h: 120, kg: 6, qty: 16, up: true, top: true },
+    ] },
+  },
+  {
+    port: 'hfx', title: 'Last box out', road: true,
+    brief: "Elena flew in this morning. GANTRY has planned this load too, and she'll compare the two. Appliances for Toronto in a 53 ft trailer, with the whole crew watching. No pressure, rookie.",
+    goalText: "Match or beat GANTRY's score", goal: r => r.you >= r.gantry - 0.05,
+    tip: "That's a promise kept.",
+    plan: { veh: 'v53', items: [
+      { name: 'Microwave', l: 55, w: 45, h: 35, kg: 15, qty: 80, up: true },
+      { name: 'Dishwasher', l: 65, w: 65, h: 90, kg: 45, qty: 30, up: true },
+      { name: 'Washing machine', l: 70, w: 65, h: 90, kg: 70, qty: 40, up: true },
+      { name: 'Refrigerator', l: 85, w: 80, h: 185, kg: 90, qty: 46, up: true },
+    ] },
+  },
+];
+
+const SETUP = 'Harbourline Freight is a small loading yard in the Port of Rotterdam. Money is tight, and the owner, Elena Vos, wants to buy GANTRY, a planning computer, and cut the loading crew in half. Hal Brennan, thirty years on the docks from Liverpool to Singapore, made her a deal: give the new trainee one season. Load as well as GANTRY by the end, and the crew stays. You are the trainee.';
+const WIN = "Elena keeps the crew. She buys GANTRY anyway, as a helper, and paints a new rule on the yard wall: the computer plans, people check. Hal hands you his old tape measure. \"You'll need it more than I will.\"";
+const LOSE = "\"The sea doesn't forgive, but the yard does,\" says Hal. \"Again.\"";
+
+const SKEY = 'loadit:story';
+
+function loadStory() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch { /* fresh season */ }
+  const arr = (a, f) => STORY.map((_, i) => f(Array.isArray(a) ? a[i] : undefined));
+  return {
+    stars: arr(o?.stars, v => Math.round(num(v, 0, 0, 3))),
+    shipped: arr(o?.shipped, v => v === true),
+    sel: Math.round(num(o?.sel, 0, 0, STORY.length - 1)),
+  };
+}
+
+let ST = loadStory(), cmode = 'story', playing = null, backup = null, result = null, sview = 'port';
+const saveStory = () => { try { localStorage.setItem(SKEY, JSON.stringify(ST)); } catch { /* keep in memory only */ } };
+const unlocked = i => i === 0 || ST.stars[i - 1] > 0;
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+const easeOut = t => 1 - (1 - t) ** 3;
+const easeIn = t => t ** 3;
+
+function starIcons(n) {
+  return [0, 1, 2].map(i => `<svg class="star${i < n ? ' on' : ''}" aria-hidden="true"><use href="#i-star"/></svg>`).join('');
+}
+
+function hash(s) {
+  let h = 2166136261;
+  for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+
+function rng(seed) {
+  let a = seed || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- story flow ----------
+
+function sideLock(on) {
+  for (const el of document.querySelectorAll('.side .sec, .side .bar')) el.inert = on;
+  $('#stnote').hidden = !on;
+}
+
+function startChapter(i) {
+  if (!unlocked(i)) return;
+  if (playing === null) backup = JSON.stringify(S);
+  playing = i;
+  result = null;
+  ST.sel = i;
+  saveStory();
+  S = parsePlan({ ...STORY[i].plan, unit: S.unit });
+  sideLock(true);
+  renderAll();
+  pack();
+  renderStory();
+  buildPort(STORY[i].port);
+  stage.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
+}
+
+function leaveStory() {
+  if (playing === null) return;
+  playing = null;
+  result = null;
+  S = parsePlan(JSON.parse(backup)) || S;
+  sideLock(false);
+  renderAll();
+  pack();
+  renderStory();
+}
+
+function finishChapter() {
+  const i = playing, sp = ch.sp, capv = capOf(sp);
+  centre(ch.b, sp);
+  const st = loadStats(ch.b, sp);
+  const first = ch.q.find(q => !q.u.pal && q.u.t === 0);
+  const r = {
+    you: st.vol / capv * 100,
+    gantry: (res?.loads[0]?.vol ?? 0) / capv * 100,
+    all: st.n === ch.total,
+    bal: Math.abs(st.cx) <= 5 && Math.abs(st.cz) <= 5,
+    cx: st.cx,
+    firstLeft: first ? first.left.length : 0,
+  };
+  r.stars = [r.all, STORY[i].goal(r), r.you >= r.gantry - 0.05 && r.bal];
+  r.n = r.stars.filter(Boolean).length;
+  ST.stars[i] = Math.max(ST.stars[i], r.n);
+  ST.shipped[i] = false;
+  saveStory();
+  result = r;
+  rebuild();
+  renderResults();
+  renderStory();
+  $('#stcard').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'nearest' });
+}
+
+function renderStory() {
+  $('#story').hidden = cmode !== 'story';
+  $('#cmode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === cmode));
+  if (cmode !== 'story') return;
+
+  const total = ST.stars.reduce((s, n) => s + n, 0);
+  $('#sttot').textContent = `${total} of ${STORY.length * 3} stars`;
+  $('#stleave').hidden = playing === null;
+  $('#stchips').innerHTML = STORY.map((c, i) => `<button class="chip" data-st="sel" data-i="${i}" aria-current="${i === ST.sel}"${unlocked(i) ? '' : ' disabled'}>
+    <span class="muted">Chapter ${i + 1}, ${PORTS[c.port].name}</span><b>${esc(c.title)}</b><span class="stars">${starIcons(ST.stars[i])}</span></button>`).join('');
+
+  const i = ST.sel, c = STORY[i], v = VEH.find(x => x.id === c.plan.veh);
+  const head = `<p class="muted" style="margin:0">Chapter ${i + 1} of ${STORY.length}. ${PORTS[c.port].name}, ${esc(v.name)}${c.plan.pal ? ', on pallets' : ''}</p><h4>${esc(c.title)}</h4>`;
+  let html;
+
+  if (playing === i && result) {
+    const r = result, labels = ['Load every box', c.goalText, 'Beat GANTRY with the balance inside 5%'];
+    const end = i === STORY.length - 1 && ST.shipped[i] ? `<p class="quote">${esc(r.stars[1] ? WIN : LOSE)}</p>` : '';
+    html = `${head}
+      <div class="res"><span class="stars big">${starIcons(r.n)}</span><span>You filled <b>${n1(r.you)}%</b>. GANTRY filled <b>${n1(r.gantry)}%</b>.</span></div>
+      <ul class="goals">${r.stars.map((ok, k) => `<li class="${ok ? 'ok' : ''}"><svg class="star${ok ? ' on' : ''}" aria-hidden="true"><use href="#i-star"/></svg>${esc(labels[k])}</li>`).join('')}</ul>
+      <p class="quote">"${esc(r.n ? c.tip : 'Not this time. ' + c.tip)}"<span class="who">Hal</span></p>${end}
+      <div class="acts">
+        ${r.n && !ST.shipped[i] ? `<button class="btn pri" data-st="ship">${c.road ? 'Send it on the road' : 'Ship it'}</button>` : ''}
+        ${ST.shipped[i] && i < STORY.length - 1 ? `<button class="btn pri" data-st="sel" data-i="${i + 1}">Next chapter</button>` : ''}
+        <button class="btn" data-st="start" data-i="${i}">Play again</button>
+      </div>`;
+  } else if (playing === i) {
+    html = `${head}<p class="quote">"${esc(c.brief)}"<span class="who">Hal</span></p><p class="goal"><b>Goal</b> ${esc(c.goalText)}. Load your boxes below, then press Finish and compare.</p>`;
+  } else {
+    html = `${head}<p class="quote">"${esc(c.brief)}"<span class="who">Hal</span></p>
+      <p class="goal"><b>Goal</b> ${esc(c.goalText)}</p>
+      ${ST.stars[i] ? `<p class="muted">Best so far: ${ST.stars[i]} of 3 stars</p>` : ''}
+      <div class="acts">${unlocked(i) ? `<button class="btn pri" data-st="start" data-i="${i}">Start loading</button>` : `<p class="muted">Earn a star in chapter ${i} to unlock this one.</p>`}</div>`;
+  }
+  $('#stcard').innerHTML = html;
+  $('#splace').textContent = sview === 'port' ? `Port of ${PORTS[c.port].name}` : 'World shipping lanes';
+}
+
+// ---------- the port scene ----------
+
+const CYC = 36, CRANE_X = [290, 470, 880];
+const BERTHS = [{ x: 180, L: 440, dir: 1, off: 4 }, { x: 700, L: 400, dir: -1, off: 21 }];
+const SHIPCOL = ['#1f3b57', '#24564f', '#2b2b30', '#5a2430', '#2c3f73'];
+const BOXCOL = ['#c8452f', '#2f6fb3', '#e0a458', '#3c8c6e', '#8a5cb8', '#d8c04a', '#596778', '#b8875c', '#4aaec4'];
+const MINE = '#f2b632';
+const PS = { port: null, script: null, ships: [] };
+// SVG elements have no .hidden property, so toggle the attribute (the page CSS hides [hidden]).
+const vis = (el, on) => el?.toggleAttribute('hidden', !on);
+
+const LANDMARK = {
+  rtm: '<path d="M820 200H1080" stroke="var(--far)" stroke-width="5"/><path d="M932 200L944 112L952 112L944 200Z"/><path d="M948 118L860 200M948 118L890 200M948 118L1010 200M948 118L1050 200" stroke="var(--far)" stroke-width="1.5" fill="none"/>',
+  ant: '<rect x="900" y="150" width="26" height="56"/><path d="M904 150L913 92L922 150Z"/><rect x="926" y="170" width="44" height="36"/>',
+  ham: '<rect x="880" y="168" width="130" height="38"/><path d="M880 168V150Q900 132 916 148Q936 126 954 146Q974 128 992 146Q1004 136 1010 150V168Z"/>',
+  sin: '<rect x="900" y="138" width="18" height="68"/><rect x="938" y="138" width="18" height="68"/><rect x="976" y="138" width="18" height="68"/><path d="M890 132H1008L1000 140H896Z"/>',
+  hfx: '<path d="M820 206Q900 150 990 178Q1040 160 1100 206Z"/><rect x="1060" y="150" width="10" height="40"/><path d="M1056 150H1074L1065 140Z"/>',
+};
+
+function boxUse(x, y, col) {
+  return `<use href="#ps-box" x="${x}" y="${y}" fill="${col}"/>`;
+}
+
+function shipBody(name, L, mine) {
+  const r = rng(hash(name)), hull = mine ? '#1d4fa8' : SHIPCOL[hash(name) % SHIPCOL.length];
+  let deck = '';
+  for (let x = 46; x < L - 104; x += 31) {
+    const tiers = mine ? 2 : 2 + Math.floor(r() * 4);
+    for (let k = 0; k < tiers; k++) deck += boxUse(x, -15 * (k + 1), BOXCOL[Math.floor(r() * BOXCOL.length)]);
+  }
+  return `<path d="M0 0H${L}L${L - 8} 46H34Q8 40 0 0Z" fill="${hull}"/><path d="M${L - 3} 32L${L - 8} 46H34Q18 43 10 32Z" fill="#8f2e28"/>${deck}
+    <rect x="${L - 96}" y="-88" width="50" height="88" fill="#eef0f2"/><rect x="${L - 100}" y="-92" width="58" height="8" fill="#d9dde1"/>
+    <rect x="${L - 92}" y="-80" width="42" height="5" fill="#2b3440"/><rect x="${L - 92}" y="-66" width="42" height="4" fill="#2b3440" opacity=".5"/>
+    <rect x="${L - 40}" y="-66" width="16" height="66" fill="#e9eaec"/><rect x="${L - 40}" y="-66" width="16" height="12" fill="${mine ? MINE : hull}"/>`;
+}
+
+function setShip(k, name, mine) {
+  const b = BERTHS[k], g = $(`#pb${k}`);
+  if (!g) return;
+  b.name = name;
+  const flip = b.dir > 0 ? `transform="translate(${b.L},0) scale(-1,1)"` : '';
+  const tx = b.dir > 0 ? b.L - 150 : 16;
+  g.innerHTML = `<g ${flip}>${shipBody(name, b.L, mine)}</g>
+    <text x="${tx}" y="22" fill="#fff" font-size="9" font-family="var(--mono)" letter-spacing=".5">${esc(name.toUpperCase())}</text>
+    <g id="pmd${k}" hidden>${boxUse(b.dir > 0 ? CRANE_X[0] + 45 - b.x : 0, -45, MINE)}</g>`;
+  g.dataset.name = name;
+}
+
+function craneSVG(k, x) {
+  return `<g transform="translate(${x},0)" class="crane">
+    <path d="M-34 262V78M30 262V78M-34 210L30 150M30 210L-34 150M-34 150L30 100" stroke="var(--crane)" stroke-width="6" fill="none"/>
+    <rect x="-130" y="66" width="250" height="12" fill="var(--crane)"/>
+    <path d="M-20 66L0 18L12 66M0 18L-128 66M0 18L118 66" stroke="var(--crane)" stroke-width="3" fill="none"/>
+    <rect x="-48" y="42" width="40" height="24" fill="var(--crane2)"/><rect x="-44" y="48" width="12" height="6" fill="#2b3440"/>
+  </g>`;
+}
+
+function trolleySVG(k, x) {
+  return `<g transform="translate(${x},0)"><g id="pt${k}">
+    <rect x="-13" y="78" width="26" height="10" fill="#33383f"/>
+    <line id="pc${k}a" x1="-9" x2="-9" y1="88" y2="100" stroke="#33383f" stroke-width="1.5"/><line id="pc${k}b" x1="9" x2="9" y1="88" y2="100" stroke="#33383f" stroke-width="1.5"/>
+    <g id="ps${k}"><rect x="-22" y="0" width="44" height="5" fill="#33383f"/><g id="pk${k}" hidden>${boxUse(-15, 5, BOXCOL[k])}</g></g>
+  </g></g>`;
+}
+
+function truckSVG(col, mine) {
+  return `<rect x="0" y="-22" width="16" height="16" rx="2" fill="${mine ? '#1d4fa8' : '#e9eaec'}"/><rect x="2" y="-19" width="8" height="5" fill="#2b3440"/>
+    <rect x="16" y="-8" width="38" height="4" fill="#33383f"/>${col ? boxUse(20, -22, col) : ''}
+    <circle cx="8" cy="-3" r="3.2" fill="#22262b"/><circle cx="40" cy="-3" r="3.2" fill="#22262b"/><circle cx="48" cy="-3" r="3.2" fill="#22262b"/>`;
+}
+
+function vanSVG() {
+  return `<path d="M0 -6V-28H40Q52 -28 56 -16L58 -6Z" fill="#f4f5f6" stroke="#9aa3ad"/><rect x="42" y="-25" width="9" height="8" fill="#2b3440"/>
+    <rect x="4" y="-22" width="30" height="5" fill="#1d4fa8"/><circle cx="12" cy="-4" r="4" fill="#22262b"/><circle cx="46" cy="-4" r="4" fill="#22262b"/>`;
+}
+
+function buildPort(key) {
+  if (PS.port === key && $('#pb0')?.dataset.name) return;
+  PS.port = key;
+  const r = rng(hash(key)), svg = $('#port');
+  let far = '', stacks = '';
+  for (let x = 0; x < 1200; x += 24 + Math.floor(r() * 30)) {
+    const h = 14 + Math.floor(r() * 44);
+    far += `<rect x="${x}" y="${206 - h}" width="${18 + Math.floor(r() * 22)}" height="${h}"/>`;
+  }
+  for (let x = 230; x < 1180; x += 33) {
+    if (x > 820 && x < 860) continue;
+    const tiers = 1 + Math.floor(r() * 4);
+    for (let k = 0; k < tiers; k++) stacks += boxUse(x, 226 - 15 * k, BOXCOL[Math.floor(r() * BOXCOL.length)]);
+  }
+
+  svg.innerHTML = `<defs>
+      <linearGradient id="psky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky1)"/><stop offset="1" stop-color="var(--sky2)"/></linearGradient>
+      <linearGradient id="psea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sea1)"/><stop offset="1" stop-color="var(--sea2)"/></linearGradient>
+      <symbol id="ps-box" viewBox="0 0 30 14" width="30" height="14"><rect width="30" height="14" rx="1"/><path d="M5 2v10M10 2v10M15 2v10M20 2v10M25 2v10" stroke="rgb(0 0 0/.22)" stroke-width="1.2"/></symbol>
+    </defs>
+    <rect width="1200" height="272" fill="url(#psky)"/>
+    <g fill="var(--far)">${far}${LANDMARK[key] || ''}</g>
+    <rect y="204" width="1200" height="38" fill="var(--yard)"/>
+    <g>${stacks}</g>
+    <rect x="16" y="168" width="150" height="72" fill="var(--shed)"/><path d="M10 170L91 148L172 170Z" fill="var(--shed2)"/>
+    <text x="91" y="200" text-anchor="middle" font-size="13" font-weight="600" fill="var(--shed2)" letter-spacing="1">HARBOURLINE</text>
+    <text x="91" y="216" text-anchor="middle" font-size="10" fill="var(--shed2)" letter-spacing=".5">FREIGHT</text>
+    <rect y="240" width="1200" height="24" fill="var(--quay)"/>
+    <path d="M0 252H1200" stroke="var(--quay2)" stroke-dasharray="18 12" stroke-width="2"/>
+    <g id="ptk0">${truckSVG(BOXCOL[1])}</g><g id="ptk1">${truckSVG(BOXCOL[3])}</g>
+    <g id="pmine" hidden><g transform="translate(${CRANE_X[0] - 47},262)">${truckSVG(MINE, true)}</g><text x="${CRANE_X[0] - 12}" y="232" font-size="11" font-weight="600" fill="var(--mine)" text-anchor="middle">Yours</text></g>
+    <g id="pvan" hidden>${vanSVG()}<text x="28" y="-36" font-size="11" font-weight="600" fill="var(--mine)" text-anchor="middle">Yours</text></g>
+    ${CRANE_X.map((x, k) => craneSVG(k, x)).join('')}
+    <rect y="262" width="1200" height="12" fill="var(--wall)"/>
+    ${[60, 200, 340, 480, 620, 760, 900, 1040, 1160].map(x => `<rect x="${x}" y="263" width="10" height="14" rx="2" fill="#1b1e22"/>`).join('')}
+    <rect y="274" width="1200" height="166" fill="url(#psea)"/>
+    <g id="pb0" class="pship" data-b="0"></g><g id="pb1" class="pship" data-b="1"></g>
+    <rect y="294" width="1200" height="146" fill="url(#psea)" opacity=".9"/>
+    <path d="M40 330h60M260 352h90M520 318h50M760 340h80M980 360h70M140 390h90M640 400h60M1080 410h60" stroke="var(--glint)" stroke-width="2" stroke-linecap="round"/>
+    ${CRANE_X.map((x, k) => trolleySVG(k, x)).join('')}`;
+
+  BERTHS.forEach(b => { b.n = -1; });
+  tickPort(performance.now());
+}
+
+function portShips() {
+  const here = SHIPS.filter(s => LANES[s.lane].calls.includes(PS.port)).map(s => s.name);
+  return here.length > 1 ? here : SHIPS.map(s => s.name);
+}
+
+function setCrane(k, tx, sy, carry) {
+  const t = $(`#pt${k}`);
+  if (!t) return;
+  t.setAttribute('transform', `translate(${tx},0)`);
+  $(`#ps${k}`).setAttribute('transform', `translate(0,${sy})`);
+  $(`#pc${k}a`).setAttribute('y2', sy);
+  $(`#pc${k}b`).setAttribute('y2', sy);
+  vis($(`#pk${k}`), carry);
+}
+
+// One crane work cycle: pick a box off the ship, set it on the quay, go back.
+function craneWork(k, t) {
+  const u = ((t + k * 2.3) % 7) / 7;
+  if (u < 0.2) return setCrane(k, lerp(-100, 60, ease(u / 0.2)), 100, false);
+  if (u < 0.35) return setCrane(k, 60, lerp(100, 180, ease((u - 0.2) / 0.15)), false);
+  if (u < 0.5) return setCrane(k, 60, lerp(180, 100, ease((u - 0.35) / 0.15)), true);
+  if (u < 0.7) return setCrane(k, lerp(60, -100, ease((u - 0.5) / 0.2)), 100, true);
+  if (u < 0.85) return setCrane(k, -100, lerp(100, 216, ease((u - 0.7) / 0.15)), true);
+  return setCrane(k, -100, lerp(216, 100, ease((u - 0.85) / 0.15)), false);
+}
+
+function placeShip(k, x) {
+  $(`#pb${k}`).setAttribute('transform', `translate(${x.toFixed(1)},262)`);
+}
+
+function berthCycle(k, t) {
+  const b = BERTHS[k], ph = ((t + b.off) % CYC + CYC) % CYC, n = Math.floor((t + b.off) / CYC);
+  const away = b.dir > 0 ? -b.L - 80 : 1280;
+  if (n !== b.n) {
+    b.n = n;
+    const names = portShips();
+    setShip(k, names[(n * 2 + k) % names.length]);
+  }
+  let x = away, work = false;
+  if (ph < 9) x = lerp(away, b.x, easeOut(ph / 9));
+  else if (ph < 23) { x = b.x; work = true; }
+  else if (ph < 32) x = lerp(b.x, away, easeIn((ph - 23) / 9));
+  placeShip(k, x);
+  for (const c of k === 0 ? [0, 1] : [2]) {
+    if (work) craneWork(c, ph - 9);
+    else setCrane(c, -100, 100, false);
+  }
+}
+
+function tickPort(now) {
+  if (!$('#pb0')) return;
+  const t = RM ? 15 : now / 1000;
+
+  for (const [k, sp, off] of [[0, 70, 0], [1, -55, 700]]) {
+    const span = 1500, x = ((t * sp + off) % span + span) % span - 150;
+    $(`#ptk${k}`).setAttribute('transform', `translate(${sp > 0 ? x : 1200 - x},262)${sp > 0 ? '' : ' scale(-1,1)'}`);
+  }
+
+  const pend = playing !== null && result && result.n && !ST.shipped[playing] && !PS.script;
+  const road = playing !== null && STORY[playing].road;
+  vis($('#pmine'), pend && !road);
+  vis($('#pvan'), pend && road);
+  if (pend && road) $('#pvan').setAttribute('transform', `translate(${CRANE_X[0] - 30},262)`);
+
+  if (PS.script) runScript(now);
+  else berthCycle(0, t);
+  berthCycle(1, t);
+}
+
+// "Ship it": the crane lifts your container onto the Harbourline Pioneer and she sails;
+// road chapters drive off along the quay instead.
+function shipIt() {
+  setSceneView('port');
+  buildPort(STORY[playing].port);
+  $('#scene').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'center' });
+  PS.script = { t0: performance.now(), road: STORY[playing].road, i: playing };
+  if (!PS.script.road) {
+    setShip(0, 'Harbourline Pioneer', true);
+    placeShip(0, BERTHS[0].x);
+  }
+  renderStory();
+  anim();
+}
+
+function runScript(now) {
+  const s = RM ? 99 : (now - PS.script.t0) / 1000, b = BERTHS[0];
+  const done = () => {
+    const i = PS.script.i;
+    PS.script = null;
+    b.off = 32 - (now / 1000) % CYC + CYC;
+    b.n = -1;
+    voyage(i);
+  };
+
+  if (PS.script.road) {
+    const g = $('#pvan');
+    vis(g, true);
+    g.setAttribute('transform', `translate(${lerp(CRANE_X[0] - 30, -260, easeIn(clamp(s / 5, 0, 1)))},262)`);
+    for (const c of [0, 1]) setCrane(c, -100, 100, false);
+    if (s > 5.2) { vis(g, false); done(); }
+    return;
+  }
+
+  const mine = $('#pmine'), deck = $('#pmd0'), seg = (a, z) => ease(clamp((s - a) / (z - a), 0, 1));
+  vis(mine, s <= 2.2);
+  $('#pk0 use')?.setAttribute('fill', MINE);
+  if (s < 1.2) setCrane(0, lerp(-100, -12, seg(0, 1.2)), 100, false);
+  else if (s < 2.2) setCrane(0, -12, lerp(100, 235, seg(1.2, 2.2)), false);
+  else if (s < 3.2) setCrane(0, -12, lerp(235, 100, seg(2.2, 3.2)), true);
+  else if (s < 4.6) setCrane(0, lerp(-12, 60, seg(3.2, 4.6)), 100, true);
+  else if (s < 5.6) setCrane(0, 60, lerp(100, 198, seg(4.6, 5.6)), true);
+  else setCrane(0, 60, lerp(198, 100, seg(5.6, 6.4)), false);
+  setCrane(1, -100, 100, false);
+  vis(deck, s >= 5.6);
+  placeShip(0, s < 6.4 ? b.x : lerp(b.x, -b.L - 80, easeIn(clamp((s - 6.4) / 8, 0, 1))));
+  if (s > 14.6) {
+    $('#pk0 use')?.setAttribute('fill', BOXCOL[0]);
+    done();
+  }
+}
+
+// ---------- the world map ----------
+// Land is drawn as a dot grid from hand-traced outlines (no map data or library needed).
+
+const MW = 1000, MH = 383.33;
+const prj = ([lon, lat]) => [(lon + 180) / 360 * MW, (80 - lat) / 138 * MH];
+const pathOf = pts => pts.map((p, i) => (i ? 'L' : 'M') + prj(p).map(v => v.toFixed(1)).join(' ')).join('');
+
+const LAND = [
+  [-166,68.5,-163,70.3,-156,71.3,-148,70.4,-141,69.7,-134,69.5,-128,70.2,-120,69.4,-114,68.3,-108,68.6,-98,67.8,-94,69,-90,68.5,-86,68.5,-82,66.5,-86,65.5,-88,64,-92,62.5,-94.5,59.5,-93,58.5,-92,57,-88.5,56.5,-85,55.3,-82.3,55,-82,53,-79.5,51.5,-79,54,-76.7,56.5,-77.3,58.5,-78,62.3,-74,62.3,-71,61.2,-69,59,-66,58.5,-64.5,60.3,-62,57.5,-61,56,-58,54.5,-56,52.5,-57.5,51.4,-60,50.2,-64,50.2,-66.5,49.2,-65,48.7,-64.3,48.2,-65,47.5,-64.5,46.3,-61.5,45.8,-60,46.2,-60,45.6,-63.5,44.6,-65.5,43.5,-66.2,44.2,-64.5,45.3,-67,44.8,-68.5,44.3,-70.2,43.6,-70.7,42.6,-69.9,41.8,-71.3,41.5,-74,40.6,-74,39.6,-75.2,38.8,-76,37,-75.5,35.6,-76.5,34.6,-78,33.8,-79.3,33,-81,31.8,-81.4,30.5,-80.5,28.5,-80,26.5,-80.4,25.2,-81.2,25.2,-81.8,26.5,-82.7,27.8,-82.8,29,-84,30,-85.5,29.7,-87.5,30.3,-89.5,30.2,-89.5,29,-91,29.2,-93.5,29.7,-95,29.2,-97,27.8,-97.4,25.8,-97.8,22.5,-97.3,21,-96,19.3,-94.7,18.2,-92.5,18.6,-91,19.1,-90.4,20.3,-90.2,21.1,-87,21.5,-87.6,19.5,-88.2,17.6,-88.6,15.8,-86,15.9,-84,15.3,-83.3,14.4,-83.6,11.6,-82.5,9.6,-80,9.3,-79,9.5,-77.4,8.7,-77.9,7.2,-79.3,7.5,-80.5,7.2,-81.8,8.2,-83.6,8.5,-85.7,10.2,-87.6,13.1,-89.5,13.5,-91.4,13.9,-93,15.6,-94.8,16.2,-96.5,15.7,-98.6,16.3,-101.5,17.5,-104.3,19,-105.7,20.4,-105.3,21.5,-105.8,23,-108.9,25.5,-110.6,27.6,-112.6,29.8,-114.6,31.6,-113.5,30.5,-112.8,28.5,-111.5,26.5,-110.2,24.2,-109.5,23.1,-110.3,23.4,-111.6,24.6,-112.2,26.3,-114.1,27.9,-114.4,29.5,-115.9,30.4,-116.8,31.9,-117.2,32.6,-118.4,34,-120.6,34.6,-121.9,36.6,-122.5,37.8,-123.7,39.5,-124.3,40.4,-124.2,42.5,-124,46.2,-124.7,48.4,-124.8,50,-127.5,50.8,-130,54,-132.5,56.2,-135.4,58.5,-137.5,58.9,-140,59.7,-143,60,-146,60.6,-149.5,59.8,-152,59,-157,57.4,-162,55.3,-157.5,58,-162,59.8,-165,61,-164,63.3,-161,64.5,-166,65.3,-164,67,-166,68.5],
+  [-73,78.2,-66,80.5,-60,82,-45,82.8,-30,83.6,-20,82.5,-12,81.5,-18,79.5,-19,76,-21,72.5,-22,70.2,-26,68.5,-32,68.2,-36,65.8,-40,64.5,-42,61.5,-44,60,-46.5,60.9,-49,61.8,-51,63.8,-52.5,66,-53.5,68.5,-51.5,70,-54.5,71,-56,73.5,-58.5,75.5,-63,76.3,-68,76.8],
+  [-80.5,73.7,-76,72.8,-70,70.6,-67,69.2,-64,67,-61.8,66.6,-64,65.6,-65.5,64,-64.7,62.7,-66.5,62.8,-70.5,63.2,-72.5,64.3,-77.8,64.4,-76,65.5,-73.5,66.5,-73,68.2,-77,69.5,-80,69.6,-86,71.3,-84.5,73.5],
+  [-118,73,-105,73.5,-101,70.5,-104,69,-110,68.6,-117,69.5,-119,71.5],
+  [-125.5,72,-120,74.4,-116,73.4,-119,71.8,-124.5,71.2],
+  [-92,76.3,-80,76.3,-78,77.5,-75,79,-65,81.5,-62,82.3,-70,83,-85,82.4,-91,81.5,-94,80.7,-96,78.5,-97,77.2],
+  [-92,74.6,-80,74.5,-80,76.3,-88,76.7,-92,76.2],
+  [-115,76.5,-105,76.5,-103,75.5,-112,74.5,-116,75.5],
+  [-77.4,8.6,-75.6,10.4,-74.2,11.3,-72.3,11.9,-70.2,11.6,-68.2,10.6,-66,10.6,-64.3,10.6,-61.8,10.7,-60.2,8.5,-57.3,6,-54,5.8,-52,4.5,-50.2,1.8,-49.8,0,-48.5,-1.2,-46,-0.9,-44.5,-2.6,-42,-2.8,-39.5,-3,-37.2,-4.8,-35.3,-5.3,-34.8,-7.6,-35.2,-9.3,-37.1,-11.3,-38.6,-13.1,-39,-15.5,-39.3,-17.8,-40.4,-20.5,-41,-22,-42.7,-22.9,-44.5,-23.3,-46.3,-24,-48.3,-25.6,-48.7,-28.3,-50,-30.5,-51.2,-31.8,-52.6,-33.5,-53.4,-34,-54.9,-34.9,-56.6,-34.8,-58.4,-34.4,-57.5,-35.8,-56.7,-36.6,-57.6,-38.2,-62.2,-38.8,-62.3,-40.3,-65,-40.9,-64.5,-42.2,-65.3,-44.8,-67.5,-46.2,-66,-48,-68.3,-50.2,-69.2,-51.6,-68.4,-52.4,-69.5,-53.3,-68.3,-54.5,-66.5,-55,-68.6,-55.6,-71.5,-54.2,-73.5,-52.5,-75,-49.5,-74.6,-46.8,-73.8,-43.5,-73.5,-41.5,-73.7,-37.3,-72.7,-35.5,-71.7,-33,-71.4,-30,-71.3,-26,-70.4,-23.6,-70.2,-20.2,-70.4,-18.4,-72.3,-16.7,-75.2,-15.4,-76.4,-13.6,-77.8,-11.3,-79.2,-8.5,-80.6,-6.2,-81.2,-4.9,-80.3,-3.4,-79.9,-2.3,-80.9,-1.1,-80.1,0.8,-78.9,1.4,-77.8,3.2,-77.3,4.5,-77.5,6.6,-77.9,7.2],
+  [-5.6,36,-6.3,36.6,-7.4,37.2,-8.9,37,-8.8,38.7,-9.5,39.4,-8.8,41.2,-8.9,42.6,-9.3,43.1,-8,43.7,-5.8,43.6,-3.8,43.4,-1.8,43.4,-1.2,44.7,-1.2,46,-2.2,47.2,-4.5,47.9,-4.7,48.6,-3,48.8,-1.6,48.7,-1.6,49.7,0,49.4,1.6,50.2,1.6,50.9,2.5,51.1,3.6,51.5,4,51.95,4.7,52.9,5.5,53.4,7,53.6,8.5,53.9,8.6,54.9,8.1,55.6,8.2,57.1,10.6,57.7,10.4,56.5,10.9,55.5,9.9,54.8,10.9,54.4,12,54.2,14.2,53.9,16,54.4,18.6,54.4,19.9,54.9,21.1,55.7,21,56.8,21.7,57.5,24.1,57.1,23.5,58.4,24.7,59.5,28,59.5,30.2,59.9,28.8,60.6,25,60.2,22.5,60,21.4,60.8,21.5,63,23.5,64.6,25.3,65.2,24.5,65.8,22.2,65.6,21,64.5,19,63.4,17.6,62.5,17.3,61,18.6,60.2,18,59.3,16.6,57.6,16.3,56.2,14.2,55.4,12.9,55.4,12.6,56.2,11.8,57.7,10.9,59,10.6,59.9,10,59,8,58.1,6,58.1,5.2,59.3,5,60.4,5.1,61.9,7,62.9,10.4,63.5,11,64.8,12.5,65.8,14.4,67.3,17,68.7,19,69.8,23.5,70.7,28,71.1,31,70.3,33.1,69.4,36.5,69,41,67.6,44,68.4,46.5,68,53,68.8,58,68.8,61,69.8,66,69.2,68,68.3,69,70.5,72.5,72.6,76,72.3,80,73.3,86,73.8,87,75,95,76,104,77.7,107,76.6,113,73.8,119,73.1,125,73.5,129,72.5,132,71.5,140,72.5,146,72.3,150,71.5,155,71,160,69.7,165,69.5,170,69.9,175,69.5,180,69,180,65.5,178.5,64.5,177,62.5,173,61.3,170,60.2,165,59.8,163.5,58.5,162,56.2,160,53.5,156.7,51,155.6,55,156.8,57.8,160.5,61.5,156,61.5,154,59.5,150,59.6,143,59.4,140.5,57.8,137.5,54.6,140.6,53.3,141.3,52,140.4,48.5,138,46.5,135.5,43.8,132,43.2,130.7,42.3,129.7,40.9,128.4,38.6,129.4,36,129,35.1,126.3,34.4,126.5,36,126.6,37.5,125.2,37.8,124.7,39.6,121.5,39,118.5,39.2,117.7,38.5,119.3,37.2,122.5,37.4,120.3,36,119.2,34.8,120.9,32.6,121.9,31.2,121.7,30,121,28,119.6,26,118,24.5,116.5,23,114.2,22.3,113,22,110.5,20.3,109.7,21.5,108,21.5,106.6,20.3,105.8,19,106.6,17.5,108.2,16,109.3,13.6,109.1,11.4,107,10.3,105,8.6,104.8,10.2,103.1,10.8,102.3,12.2,100.9,12.7,100.5,13.6,99.9,12.7,99.2,10.5,100.3,8.4,101.2,6.9,102.5,6,103.4,4.6,103.6,2.8,104.2,1.4,103.6,1.3,101.3,2.8,100.4,4.3,100.3,6,98.7,8,98.4,10,98.6,13,97.8,14.9,97.6,16.5,96.2,16.8,94.3,16.1,94.4,18.8,92.5,20.8,91.8,22.4,90.5,22,89,21.7,87,21.4,86.2,20.2,84.9,19.2,82.3,16.6,80.3,15.5,80.3,13,79.8,10.3,78.2,8.9,77.5,8.1,76.3,9.5,75.3,12,74.4,14.7,73,18.9,72.6,21.3,70.8,20.7,69,22.4,68.4,23.6,67,24.8,64,25.3,61.6,25.2,57.3,25.8,56.3,27.1,54,26.6,51.5,27.9,50.2,30,48.5,30,48,29.3,49.5,27,50.5,26.2,51.5,25.4,51.5,24.2,54.5,24.2,56,25.7,56.3,26.3,56.5,24.5,58.6,23.6,59.8,22.5,57.8,19,55,17,52,15.6,48,14,45,12.8,43.5,12.7,42.7,15.5,40,19.5,39,21.5,37,25,35,28,35,29.5,34.3,27.8,32.6,29.9,32.4,31.2,34.5,31.6,35,33,35.9,35.5,36.2,36.6,34,36.2,30.5,36.3,28,36.8,27.3,37.9,26.3,38.5,26.5,40,26,40.8,24,40.8,22.8,40.5,23.5,38,22,36.5,21,38.3,20,39.6,19.4,41.8,16.5,43.5,13.6,45.6,12.3,45.2,12.5,44,14,42.5,16,41.8,18.5,40.1,17,39,16.5,38.2,15.7,38,15.8,40,14,40.8,12.3,41.7,10.5,43,8.8,44.4,7.5,43.8,5.3,43.3,3.2,43.1,3.2,41.9,2.2,41.4,0.3,40.2,-0.4,39.4,0.2,38.8,-0.5,38.3,-0.9,37.6,-2.1,36.7,-4.4,36.7],
+  [-5.9,35.8,-2,35.1,1,36.5,3,36.8,6,37,8.6,36.9,10,37.2,10.3,35.6,11.1,35.2,10.2,34.2,11,33.5,15,32.3,18.8,30.4,20,31,20,32.2,22.5,32.8,25,31.8,28,31.1,30.5,31.5,32.3,31.2,32.6,30,33.5,28,35.5,24,37.3,19,38.6,17.5,39.5,15.5,41.2,14,43.3,12.5,44,10.4,45.2,10.8,48,11.2,51.2,11.8,51,10.5,50.8,9.2,49,6.5,48,5,46,2,43,-0.5,41.5,-1.9,40,-3,39.3,-6.8,39.5,-8.5,40.5,-10.5,40.5,-15,38,-17.5,35.5,-22,35.5,-24,32.9,-25.9,32.8,-28.5,30.9,-29.9,28,-32.8,25.7,-34,22.5,-33.9,20,-34.8,18.4,-34,18,-32.5,17.2,-29.5,15.3,-26.5,14.5,-23,13.2,-20,11.8,-17,12.5,-13.5,13.5,-12.5,12.2,-6,11.8,-4.5,9.5,-1,9.4,1.2,9.8,3.5,8.5,4.5,6,4.3,4.5,6.3,3,6.4,1,6,-2,4.8,-4.5,5.2,-7.5,4.4,-9.5,5.5,-11.5,6.9,-13.7,9.5,-15.3,11.5,-16.8,13,-17.4,14.7,-16.5,16.5,-16.1,18.5,-16.5,19.5,-17,21,-16,23.5,-14.5,26,-13.2,27.6,-11.5,28.2,-9.8,30.5,-9.5,32.5,-8.5,33.4,-6.8,34],
+  [49.3,-12,50.5,-15.5,49.5,-17.5,48,-21,47.2,-25,45,-25.5,43.6,-23.5,43.3,-21.5,44.3,-18,44,-16.5,46.5,-15.5,48.5,-13.5],
+  [113.5,-22,114,-26.5,115,-31.5,115,-34.3,118,-35,123.5,-33.8,126,-32.3,131,-31.5,134,-32.5,135.5,-34.8,137.5,-33,138,-35.5,140,-37.5,144,-38.3,146.5,-39,150,-37.5,153,-32,153.5,-28,153,-25,150.5,-22.5,149,-20.5,146,-18.5,145.3,-15,143.5,-14,142.5,-10.7,141.5,-13,141.5,-17,139.5,-17.5,136,-15,137,-12,136.5,-12,130.5,-12.3,129.5,-14.9,126.5,-14,122.2,-17,121,-19.5,117,-20.7],
+  [144.6,-40.7,148.3,-40.9,148.2,-43,146.5,-43.6,145.2,-42.2],
+  [172.7,-34.4,174.5,-36.5,175.9,-37.3,178.5,-37.7,177,-39.2,176.8,-40.5,175.2,-41.6,174.6,-41.2,174.4,-39.3,173.8,-39.2,174.6,-38.1,174.5,-37],
+  [172.6,-40.5,174.3,-41.7,173.3,-43,171.2,-44.5,170.6,-45.9,169.2,-46.7,166.5,-46,166.8,-45.3,168.3,-44,170.5,-42.9,171.5,-41.6],
+  [-5.7,50,-3.5,50.3,-1,50.7,1.4,51.2,1.7,52.7,0.3,53.4,-0.2,54.1,-1.6,55.6,-2.1,56,-1.8,57.6,-3.1,58.6,-5,58.6,-5.7,57.5,-6.2,56.5,-5.6,55.3,-4.9,54.8,-3.4,54.9,-3,53.4,-4.5,53.3,-4.8,52.7,-4.2,52.2,-5.2,51.7,-3.4,51.4,-4.3,51.2],
+  [-6,52.2,-6.1,53.4,-6,54.2,-5.6,54.6,-6.3,55.2,-7.5,55.3,-8.5,54.6,-10,54.2,-9.7,53.2,-10.2,51.8,-8.3,51.6],
+  [-24,65.5,-22,66.4,-18,66.5,-14.6,66.2,-13.5,65.2,-15,64.2,-18.7,63.4,-22,63.8,-24,64.8],
+  [129.8,33.2,130.2,31.3,131.7,31.5,132.1,33.7,133.5,33.4,135.1,33.8,136.8,34.3,138.8,34.6,140.8,35.7,141,37.5,141.7,38.5,142,39.6,141.4,41.4,140,40.8,139.8,39.5,139.4,38,138.4,37.4,136.8,37.3,136,36,133,35.5,131,34.5],
+  [140,41.6,141.2,41.8,143.3,42,145.5,43.2,145,44.1,141.8,45.4,141.5,44,140.2,43.2,139.9,42.4],
+  [142,46,143.5,46.5,143.2,49.3,144.5,49,143,51.8,143,54.3,142.5,54.2,142,51,141.8,48.5],
+  [120.1,23,121,25.2,121.9,25,121.5,23,120.8,21.9],
+  [79.9,9.8,81.4,8.5,81.9,7.5,81,6,80,6.1,79.8,7.5],
+  [120.5,18.5,122.3,18.3,122.2,16,121.6,14.2,124,13.8,123.9,12.7,120.9,13.7,120.6,14.5,119.8,16.2],
+  [122,7,122.3,8,124.2,8.2,125.4,9.8,126.5,7.5,126,6.3,125.4,5.7,124,6.5],
+  [109,1.5,109.5,-0.5,110.2,-2.9,113,-3.3,114.5,-4,116.5,-2.5,116.1,-1,117.5,0.5,118,1,119,5,117.2,6.9,116,6,115.3,4.9,113.9,4.4,111.3,2.8,110,1.6],
+  [95.3,5.6,97.5,5.2,98.7,3.7,100.4,2,101.5,1.6,103.4,0.4,103.9,-1,105,-2.7,105.9,-4.5,105.8,-5.8,104.5,-5.9,102.3,-4,100.8,-1.8,99.6,0,98.5,1.7,97.4,2.7,96,4.2],
+  [105.2,-6.8,106.1,-6,108.3,-6.3,110.4,-6.9,112.7,-6.9,114.5,-7.8,114.4,-8.7,111,-8.3,108,-7.8,106.4,-7.4],
+  [118.8,-3,119.6,-5.5,120.4,-5.6,120.9,-3.5,122.8,-4.8,121.3,-1.8,123,-1,120.2,0.5,124,0.9,125.2,1.5,120.8,1.3,119.7,-0.2],
+  [131,-1,132.5,-0.4,134.2,-1,135.5,-3.3,138,-1.6,141,-2.6,144.5,-3.8,145.8,-5.3,147.5,-6,147.8,-8,150,-10.5,148,-10.2,146,-8.3,144,-7.8,142.6,-9.2,141,-9,138.5,-8.3,137.8,-5.3,135,-4.4,133.2,-4,132,-2.8,131.2,-1.5],
+  [-85,21.8,-83,23,-80.5,23.2,-77.5,21.8,-74.2,20.2,-75.5,19.9,-77.7,19.9,-78.5,21.5,-81.5,22.2,-83.4,22.2],
+  [-74.4,19.8,-72.8,19.9,-70,19.7,-68.4,18.6,-69.9,18.3,-71.4,17.6,-74.3,18.3],
+  [-59.3,47.6,-58.4,49.1,-57.2,50.6,-55.5,51.6,-55.8,49.6,-53.6,49.4,-52.6,47.5,-53.6,46.7,-55,46.8,-56.2,47.6],
+  [11,78.5,16,80.3,25,80.3,27,78.8,21.5,77.3,16,76.5,14,77.5],
+  [52,71,55,73.5,58,75,68,77,64,75,57,72,55,70.8],
+  [12.4,38.1,15.6,38.3,15.1,36.7,12.5,37.6],
+  [8.4,41,9.8,41.1,9.7,39.2,8.4,39],
+  [23.5,35.5,26.3,35.3,24.5,34.9],
+];
+const LAKES = [
+  [27.8,42,28.6,44.2,30.5,46.5,32,46.5,33.5,44.5,35,45,36.6,45.3,38,47.1,39.8,47,38.5,44.5,40,43.4,41.6,41.6,40,41,36,41.7,34,42,31,41.2,29,41.2],
+  [47,45,49,46.5,51.5,47,53.5,45.5,51,44.5,51,42.5,53,42,53.5,40,53.9,38,52.8,37.2,49.5,37.5,49,40,49.5,41,47.8,42.8,47.5,43.8],
+];
+
+function inPoly(p, x, y) {
+  let c = false;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+    const xi = p[i], yi = p[i + 1], xj = p[j], yj = p[j + 1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+
+function landDots() {
+  const withBox = list => list.map(p => {
+    const b = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < p.length; i += 2) {
+      b[0] = Math.min(b[0], p[i]); b[2] = Math.max(b[2], p[i]);
+      b[1] = Math.min(b[1], p[i + 1]); b[3] = Math.max(b[3], p[i + 1]);
+    }
+    return { p, b };
+  });
+  const land = withBox(LAND), lakes = withBox(LAKES);
+  const hits = (list, x, y) => list.some(({ p, b }) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && inPoly(p, x, y));
+  let d = '';
+  for (let lat = 79.4; lat > -57; lat -= 1.2)
+    for (let lon = -179.4; lon < 180; lon += 1.2)
+      if (hits(land, lon, lat) && !hits(lakes, lon, lat)) {
+        const [x, y] = prj([lon, lat]);
+        d += `M${x.toFixed(1)} ${y.toFixed(1)}h0`;
+      }
+  return d;
+}
+
+// Distance-indexed polyline, so a ship at fraction f sits f of the way along the lane.
+function track(pts) {
+  const xy = pts.map(prj), cum = [0];
+  for (let i = 1; i < xy.length; i++) cum.push(cum[i - 1] + Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]));
+  const at = f => {
+    const d = clamp(f, 0, 1) * cum[cum.length - 1];
+    let i = 1;
+    while (i < cum.length - 1 && cum[i] < d) i++;
+    const t = (d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1), a = xy[i - 1], b = xy[i];
+    return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), Math.atan2(b[1] - a[1], b[0] - a[0]), i];
+  };
+  return { xy, len: cum[cum.length - 1], at };
+}
+
+const MAP = { v: { x: 0, y: 0, w: MW }, built: false, tracks: [], voy: null };
+
+function buildMap() {
+  if (MAP.built) return;
+  MAP.built = true;
+  MAP.tracks = LANES.map(l => track(l.pts));
+  const svg = $('#map');
+  svg.innerHTML = `<rect x="-2000" y="-2000" width="5000" height="5000" fill="var(--ocean)"/>
+    <path d="${landDots()}" stroke="var(--dot)" stroke-width="2.3" stroke-linecap="round"/>
+    ${LANES.map(l => `<path d="${pathOf(l.pts)}" class="lane"/>`).join('')}
+    <path d="${pathOf(ROAD_EU)}" class="road"/><path d="${pathOf(ROAD_CA)}" class="road"/>
+    <g id="mroute"></g><path id="mvoy" class="voy" d=""/>
+    <g id="mports">${Object.entries(PORTS).map(([k, p]) => {
+      const [x, y] = prj(p.ll), chs = STORY.flatMap((c, i) => c.port === k ? [i + 1] : []);
+      const st = chs.length || k === 'tor';
+      return `<g class="mport${st ? ' st' : ''}" data-p="${k}" tabindex="0" role="button" aria-label="${esc(p.name)}" data-x="${x}" data-y="${y}">
+        <circle r="${st ? 4 : 2.6}"/>${chs.length ? `<text class="num" y="3.2">${chs.join('')}</text>` : ''}
+        <text class="pl" x="${p.lb[0]}" y="${p.lb[1]}" text-anchor="${p.lb[2]}">${esc(p.name)}</text></g>`;
+    }).join('')}</g>
+    <g id="mships">${SHIPS.map((s, i) => `<g class="mship${LANES[s.lane].feeder ? ' fd' : ''}" data-s="${i}"><path d="M-7 -2.6H3L7.5 0L3 2.6H-7Z"/></g>`).join('')}</g>
+    <g id="mk" hidden><circle r="9" class="mkring"/><path class="mkboat" d="M-7 -3H3L8 0L3 3H-7Z"/></g>`;
+  MAP.els = [...document.querySelectorAll('#mships .mship')];
+  renderRoute();
+  setMapView(MAP.v.x, MAP.v.y, MAP.v.w);
+}
+
+function renderRoute() {
+  $('#mroute').innerHTML = LEGS.map((l, i) => `<path d="${pathOf(l.pts)}" class="${ST.shipped[i] ? 'done' : 'todo'}"/>`).join('');
+}
+
+function setMapView(x, y, w) {
+  w = clamp(w, 90, MW);
+  const h = w * MH / MW;
+  MAP.v = { x: clamp(x, -60, MW - w + 60), y: clamp(y, -40, MH - h + 40), w };
+  $('#map').setAttribute('viewBox', `${MAP.v.x} ${MAP.v.y} ${w} ${h}`);
+  const k = w / MW;
+  for (const g of document.querySelectorAll('#mports .mport')) g.setAttribute('transform', `translate(${g.dataset.x},${g.dataset.y}) scale(${k})`);
+}
+
+function fitMap(pts) {
+  const xy = pts.map(prj), xs = xy.map(p => p[0]), ys = xy.map(p => p[1]);
+  const w = Math.max(110, (Math.max(...xs) - Math.min(...xs)) * 1.5, (Math.max(...ys) - Math.min(...ys)) * 1.5 * MW / MH);
+  setMapView((Math.min(...xs) + Math.max(...xs)) / 2 - w / 2, (Math.min(...ys) + Math.max(...ys)) / 2 - w * MH / MW / 2, w);
+}
+
+function tickMap(now) {
+  const t = RM ? 40 : now / 1000, k = MAP.v.w / MW;
+  SHIPS.forEach((s, i) => {
+    const tr = MAP.tracks[s.lane], T = 14 + tr.len / 9, p = ((t / T + s.off * 2) % 2 + 2) % 2;
+    const back = p > 1, [x, y, a] = tr.at(back ? 2 - p : p);
+    s.to = LANES[s.lane].calls[back ? 0 : LANES[s.lane].calls.length - 1];
+    s.from = LANES[s.lane].calls[back ? LANES[s.lane].calls.length - 1 : 0];
+    MAP.els[i].setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${((a + (back ? Math.PI : 0)) * 180 / Math.PI).toFixed(0)}) scale(${k})`);
+  });
+  if (MAP.voy) runVoyage(now, k);
+}
+
+function voyage(i) {
+  setSceneView('map');
+  const leg = LEGS[i];
+  fitMap(leg.pts);
+  MAP.voy = { i, t0: performance.now(), tr: track(leg.pts), dur: 7 };
+  vis($('#mk'), true);
+  $('#mk').classList.toggle('road', !!leg.road);
+  anim();
+}
+
+function runVoyage(now, k) {
+  const v = MAP.voy, f = RM ? 1 : ease(clamp((now - v.t0) / 1000 / v.dur, 0, 1));
+  const [x, y, a, seg] = v.tr.at(f);
+  $('#mk').setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${(a * 180 / Math.PI).toFixed(0)}) scale(${k})`);
+  $('#mvoy').setAttribute('d', 'M' + [...v.tr.xy.slice(0, seg), [x, y]].map(p => p.map(n => n.toFixed(1)).join(' ')).join('L'));
+  if (f < 1) return;
+
+  const i = v.i, to = i < STORY.length - 1 ? STORY[i + 1].port : 'tor';
+  MAP.voy = null;
+  $('#mvoy').setAttribute('d', '');
+  ST.shipped[i] = true;
+  saveStory();
+  renderRoute();
+  renderStory();
+  card(`<b>Arrived in ${esc(PORTS[to].name)}</b><p>${i < STORY.length - 1 ? `Your ${STORY[i].road ? 'delivery' : 'container'} made it. Chapter ${i + 2} is waiting in ${esc(PORTS[STORY[i + 1].port].name)}.` : 'The trailer rolls into Toronto. Season over.'}</p>`);
+}
+
+// ---------- scene switching, cards, input ----------
+
+function setSceneView(v) {
+  sview = v;
+  vis($('#port'), v === 'port');
+  vis($('#map'), v === 'map');
+  $('#mzoom').hidden = v !== 'map';
+  $('#scene').classList.toggle('mapon', v === 'map');
+  for (const b of document.querySelectorAll('#sview button')) b.setAttribute('aria-pressed', b.dataset.sv === v);
+  if (v === 'map') buildMap();
+  else buildPort(STORY[ST.sel].port);
+  $('#scard').hidden = true;
+  renderStory();
+  anim();
+}
+
+function card(html) {
+  const c = $('#scard');
+  c.innerHTML = `<button class="icb x" data-st="close" aria-label="Close">×</button>${html}`;
+  c.hidden = false;
+}
+
+function shipCard(name) {
+  const s = SHIPS.find(x => x.name === name), lane = s ? LANES[s.lane] : null;
+  const teu = n0((lane?.feeder ? 800 : 6000) + hash(name) % (lane?.feeder ? 1600 : 14000));
+  if (name === 'Harbourline Pioneer') return card('<b>Harbourline Pioneer</b><p>The yard\'s own ship. Your container sails on her.</p>');
+  card(`<b>${esc(name)}</b><p>${lane ? `${esc(lane.name)} route. ${s.to ? `Heading for ${esc(PORTS[s.to].name)}, from ${esc(PORTS[s.from].name)}.` : ''}` : 'Calling at this port.'}</p><p class="muted">About ${teu} containers (TEU) on board</p>`);
+}
+
+function portCard(k) {
+  const p = PORTS[k], chs = STORY.flatMap((c, i) => c.port === k ? [i] : []);
+  const lanes = LANES.filter(l => l.calls.includes(k)).map(l => l.name);
+  card(`<b>${esc(p.name)}</b><span class="muted">, ${esc(p.land)}</span>
+    ${chs.map(i => `<p>Chapter ${i + 1}: ${esc(STORY[i].title)} <span class="stars">${starIcons(ST.stars[i])}</span></p>${unlocked(i) ? `<button class="btn" data-st="sel" data-i="${i}">Open chapter</button>` : ''}`).join('')}
+    ${k === 'tor' ? '<p>The end of the road. The last chapter\'s trailer drives here.</p>' : ''}
+    ${lanes.length ? `<p class="muted">Lanes: ${esc(lanes.join(', '))}</p>` : ''}`);
+}
+
+let animRaf = 0;
+function anim() {
+  if (animRaf) return;
+  const loop = now => {
+    animRaf = 0;
+    if (tab !== 'chal' || cmode !== 'story' || document.hidden) return;
+    if (sview === 'port') tickPort(now);
+    else tickMap(now);
+    animRaf = requestAnimationFrame(loop);
+  };
+  animRaf = requestAnimationFrame(loop);
+}
+document.addEventListener('visibilitychange', anim);
+
+$('#sview').addEventListener('click', e => {
+  const v = e.target.closest('[data-sv]')?.dataset.sv;
+  if (v) setSceneView(v);
+});
+
+$('#cmode').addEventListener('click', e => {
+  const m = e.target.closest('[data-m]')?.dataset.m;
+  if (!m || m === cmode) return;
+  cmode = m;
+  if (m === 'free') leaveStory();
+  renderStory();
+  startChal();
+  rebuild();
+  renderResults();
+  anim();
+});
+
+$('#stleave').addEventListener('click', leaveStory);
+$('#stnote button').addEventListener('click', leaveStory);
+
+$('#port').addEventListener('click', e => {
+  const g = e.target.closest('.pship');
+  if (g) shipCard($(`#pb${g.dataset.b}`).dataset.name);
+});
+
+const mdrag = { on: false, moved: false, x: 0, y: 0 };
+const mapSvg = $('#map');
+const unitsPerPx = () => MAP.v.w / Math.max(1, mapSvg.getBoundingClientRect().width);
+
+mapSvg.addEventListener('pointerdown', e => {
+  Object.assign(mdrag, { on: true, moved: false, x: e.clientX, y: e.clientY, target: e.target });
+  try { mapSvg.setPointerCapture(e.pointerId); } catch { /* not a real pointer */ }
+});
+mapSvg.addEventListener('pointermove', e => {
+  if (!mdrag.on) return;
+  const dx = e.clientX - mdrag.x, dy = e.clientY - mdrag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 3) mdrag.moved = true;
+  if (!mdrag.moved) return;
+  const u = unitsPerPx();
+  setMapView(MAP.v.x - dx * u, MAP.v.y - dy * u, MAP.v.w);
+  mdrag.x = e.clientX;
+  mdrag.y = e.clientY;
+});
+mapSvg.addEventListener('pointerup', e => {
+  mdrag.on = false;
+  if (mdrag.moved) return;
+  const p = mdrag.target.closest('[data-p]'), s = mdrag.target.closest('[data-s]');
+  if (p) portCard(p.dataset.p);
+  else if (s) shipCard(SHIPS[+s.dataset.s].name);
+  else $('#scard').hidden = true;
+});
+mapSvg.addEventListener('keydown', e => {
+  const p = e.target.closest('[data-p]');
+  if (p && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    portCard(p.dataset.p);
+  }
+});
+mapSvg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = mapSvg.getBoundingClientRect(), u = unitsPerPx(), f = Math.exp(e.deltaY * 0.0015);
+  const cx = MAP.v.x + (e.clientX - r.left) * u, cy = MAP.v.y + (e.clientY - r.top) * u, w = clamp(MAP.v.w * f, 90, MW);
+  setMapView(cx - (cx - MAP.v.x) * w / MAP.v.w, cy - (cy - MAP.v.y) * w / MAP.v.w, w);
+}, { passive: false });
+
+$('#mzoom').addEventListener('click', e => {
+  const z = e.target.closest('[data-z]')?.dataset.z, v = MAP.v;
+  if (!z) return;
+  if (z === 'fit') return setMapView(0, 0, MW);
+  const w = clamp(v.w * (z === 'in' ? 0.6 : 1.6), 90, MW);
+  setMapView(v.x + (v.w - w) / 2, v.y + (v.w - w) * MH / MW / 2, w);
+});
+
+function storyAction(t) {
+  const a = t.dataset.st, i = +t.dataset.i;
+  if (a === 'close') { $('#scard').hidden = true; return; }
+  if (a === 'sel') {
+    if (playing !== null && playing !== i) leaveStory();
+    ST.sel = i;
+    saveStory();
+    $('#scard').hidden = true;
+    renderStory();
+    if (sview === 'port') buildPort(STORY[i].port);
+    $('#stcard').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'nearest' });
+  }
+  if (a === 'start') startChapter(i);
+  if (a === 'ship' && !PS.script) shipIt();
+}
+
+// ---------- start ----------
+
+readTheme();
+$('#setup').textContent = SETUP;
+renderAll();
+pack();
+renderStory();
+
+new ResizeObserver(redraw).observe(stage);
+
+const reTheme = () => {
+  readTheme();
+  rebuild();
+};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', reTheme);
+const themeObs = new MutationObserver(reTheme);
+themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+// Open index.html#selftest and read the browser console.
+if (location.hash === '#selftest') {
+  const cube = (t, o) => ({ t, l: 50, w: 50, h: 50, kg: 10, up: false, top: false, floor: false, ...o });
+  const many = (n, o) => Array.from({ length: n }, () => cube(0, o));
+  const sp = { l: 100, w: 100, h: 100, kg: 1e6 }, tall = { l: 50, w: 50, h: 100, kg: 1e6 };
+  const check = (name, ok) => console.log(`${ok ? 'ok' : 'FAIL'} ${name}`);
+
+  let r = packAll(many(8), sp);
+  const ps = r.loads[0].placed;
+  check('8 cubes fill one 1 m box', r.loads.length === 1 && ps.length === 8);
+  check('no overlaps', ps.every((a, i) => ps.every((b, j) => i === j || a.x + a.dx <= b.x + EPS || b.x + b.dx <= a.x + EPS || a.y + a.dy <= b.y + EPS || b.y + b.dy <= a.y + EPS || a.z + a.dz <= b.z + EPS || b.z + b.dz <= a.z + EPS)));
+  r = packAll(many(3, { kg: 40 }), { ...sp, kg: 100 });
+  check('payload respected', r.loads.length === 2 && r.loads[0].placed.length === 2);
+  r = packAll(many(2, { top: true }), tall);
+  check('nothing stacked on fragile', r.loads.length === 2);
+  r = packAll(many(2, { floor: true }), tall);
+  check('floor-only stays on the floor', r.loads.length === 2);
+  r = packAll([cube(0), cube(1, { l: 120 })], sp);
+  check('too-big box left out', r.left.length === 1 && r.loads.length === 1);
+  check('door limit', orients(cube(0, { h: 250, up: true }), spaceOf(VEH[0])).length === 0);
+  r = packAll(many(1), sp);
+  centre(r.loads[0], sp);
+  check('part load centred', Math.abs(r.loads[0].placed[0].x - 25) < EPS && Math.abs(r.loads[0].placed[0].z - 25) < EPS);
+  r = packAll([cube(0, { l: 100, w: 50, h: 100 }), ...many(2, { l: 50, w: 50, h: 100 })], sp);
+  check('mixed sizes fill the space exactly', r.loads.length === 1 && r.left.length === 0);
+  window.__li = { packAll, bin, orients, prep, parsePlan, spaceOf, veh, centre, loadStats, STORY, capOf, boxCount, palSummary, setS: p => { S = p; } };
+}
+}
+</script>
+</body>
+</html>
